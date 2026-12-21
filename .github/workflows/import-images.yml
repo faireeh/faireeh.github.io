@@ -8,62 +8,262 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Inventory original images
+      - name: Download images from faireeh.org and insert into pages
         shell: python
         run: |
-          import html, re, urllib.request
+          import hashlib, html, re, urllib.parse, urllib.request
+          from collections import deque
+          from html.parser import HTMLParser
           from pathlib import Path
-          PAGES = ['', 'about-faireeh', 'about-faireeh/vision', 'about-faireeh/purpose', 'approach', 'approach/philosophy', 'approach/mission', 'approach/programs', 'network', 'network/people', 'network/organization', 'publications', 'publications/digital-publications', 'publications/press', 'events', 'news', 'membership', 'donate', 'contact']
-          out = ['# Image inventory', '']
-          for page in PAGES:
-              url = 'https://www.faireeh.org/' + page
-              req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+          BASE = 'https://www.faireeh.org/'
+          SEEDS = ['', 'about-faireeh', 'approach', 'network', 'publications', 'events', 'news', 'membership', 'donate', 'contact']
+          IMGDIR = Path('assets/images')
+          IMGDIR.mkdir(parents=True, exist_ok=True)
+          def fetch(url):
+              req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0 (compatible; FAIREEH image import)'})
+              with urllib.request.urlopen(req, timeout=40) as r:
+                  return r.read(), r.headers.get_content_type()
+          def clean(u, page_url):
+              u = html.unescape(u or '').strip().replace('\\u003d', '=').replace('\\/', '/')
+              if u.startswith('//'):
+                  u = 'https:' + u
+              return urllib.parse.urljoin(page_url, u)
+          def key_of(u):
+              return u.split('=')[0] if 'googleusercontent.com' in u else u.split('?')[0]
+          def slug(s):
+              return re.sub(r'[^a-z0-9]+', '-', s.lower()).strip('-') or 'home'
+          class Parser(HTMLParser):
+              def __init__(self, page_url):
+                  super().__init__(convert_charrefs=True)
+                  self.page_url = page_url
+                  self.items, self.links, self.embeds = [], [], []
+                  self.og, self.icon, self.title = '', '', ''
+                  self.heading, self.last_heading, self.skip, self.in_title = None, '', 0, False
+              def add_img(self, url, alt, kind):
+                  url = clean(url, self.page_url)
+                  if not url.startswith('http') or 'atari-embeds' in url or 'gstatic.com' in url:
+                      return
+                  self.items.append({'kind': kind, 'url': url, 'alt': (alt or '').strip(), 'heading': self.last_heading})
+              def handle_starttag(self, tag, attrs):
+                  a = dict(attrs)
+                  if tag in ('script', 'style'):
+                      self.skip += 1
+                      return
+                  if tag == 'title':
+                      self.in_title = True
+                  if tag == 'a' and a.get('href'):
+                      self.links.append(clean(a['href'], self.page_url))
+                  if tag == 'meta' and a.get('property') == 'og:image':
+                      self.og = clean(a.get('content', ''), self.page_url)
+                  if tag == 'link' and 'icon' in (a.get('rel') or ''):
+                      self.icon = clean(a.get('href', ''), self.page_url)
+                  if tag == 'iframe' and a.get('src'):
+                      self.embeds.append(clean(a['src'], self.page_url))
+                  style = a.get('style') or ''
+                  for m in re.finditer(r'background-image\s*:\s*url\(["\']?([^"\')]+)', style):
+                      self.add_img(m.group(1), a.get('aria-label', ''), 'bg')
+                  if tag in ('img', 'source'):
+                      src = a.get('src') or a.get('data-src') or ''
+                      srcset = a.get('srcset') or a.get('data-srcset') or ''
+                      if srcset:
+                          parts = [p.strip().split(' ')[0] for p in srcset.split(',') if p.strip()]
+                          if parts:
+                              src = parts[-1]
+                      if src and not src.startswith('data:'):
+                          self.add_img(src, a.get('alt', ''), 'img')
+                  if tag in ('h1', 'h2', 'h3'):
+                      self.heading = []
+              def handle_endtag(self, tag):
+                  if tag in ('script', 'style') and self.skip:
+                      self.skip -= 1
+                  if tag == 'title':
+                      self.in_title = False
+                  if tag in ('h1', 'h2', 'h3') and self.heading is not None:
+                      text = re.sub(r'\s+', ' ', ' '.join(self.heading)).strip()
+                      if text:
+                          self.last_heading = text
+                          self.items.append({'kind': 'heading', 'text': text})
+                      self.heading = None
+              def handle_data(self, data):
+                  if self.skip:
+                      return
+                  text = re.sub(r'\s+', ' ', data).strip()
+                  if self.in_title and text:
+                      self.title += text
+                  if self.heading is not None:
+                      self.heading.append(data)
+                  elif text:
+                      self.items.append({'kind': 'text', 'text': text})
+          cache, failures, report = {}, [], []
+          totals = {'pages': 0, 'created': 0, 'insertions': 0, 'embeds': 0}
+          def download(url, page, index, hero=False):
+              key = key_of(url)
+              if key in cache:
+                  return cache[key]
+              variants = []
+              if 'googleusercontent.com' in url:
+                  variants.append(key + ('=w1920' if hero else '=w1600'))
+              variants += [url]
+              if 'googleusercontent.com' in url:
+                  variants.append(key + '=w800')
+              last = ''
+              for variant in variants:
+                  try:
+                      data, ctype = fetch(variant)
+                      if len(data) < 100 or not (ctype.startswith('image/') or data[:3] == b'\xff\xd8\xff' or data[:8] == b'\x89PNG\r\n\x1a\n'):
+                          last = f'not an image ({ctype}, {len(data)} bytes)'
+                          continue
+                      ext = {'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif', 'image/svg+xml': '.svg', 'image/avif': '.avif'}.get(ctype, '.jpg')
+                      name = f"{slug(page)}-{index}-{hashlib.sha1(key.encode()).hexdigest()[:8]}{ext}"
+                      (IMGDIR / name).write_bytes(data)
+                      cache[key] = name
+                      return name
+                  except Exception as e:
+                      last = str(e)
+              failures.append(f'{page or "home"} image {index}: {url} ({last})')
+              cache[key] = None
+              return None
+          queue, seen_pages = deque(SEEDS), set(SEEDS)
+          while queue and totals['pages'] < 80:
+              page = queue.popleft()
+              url = BASE + page
               try:
-                  raw = urllib.request.urlopen(req, timeout=30).read().decode('utf-8', 'replace')
+                  raw, _ = fetch(url)
+                  text = raw.decode('utf-8', 'replace')
               except Exception as e:
-                  out += [f'## /{page}', f'FETCH FAILED: {e}', '']
+                  failures.append(f'page /{page}: {e}')
                   continue
-              heads = []
-              for m in re.finditer(r'<h[123][^>]*>(.*?)</h[123]>', raw, re.S|re.I):
-                  t = re.sub(r'<[^>]+>', ' ', html.unescape(m.group(1)))
-                  t = re.sub(r'\s+', ' ', t).strip()
-                  if t and t not in heads:
-                      heads.append(t)
-              seen = {}
-              for m in re.finditer(r'https://[^\s\"\'<>\\)]+', raw):
-                  u = html.unescape(m.group(0)).replace('\\u003d', '=').replace('\\/', '/').rstrip('.,;')
-                  if 'googleusercontent.com' not in u:
+              totals['pages'] += 1
+              parser = Parser(url)
+              parser.feed(text)
+              for link in parser.links:
+                  p = urllib.parse.urlparse(link)
+                  if p.hostname not in ('www.faireeh.org', 'faireeh.org'):
                       continue
-                  key = u.split('=')[0]
-                  if key in seen:
-                      seen[key][1] += 1
+                  path = urllib.parse.unquote(p.path).strip('/')
+                  if path in seen_pages or '.' in path.rsplit('/', 1)[-1] or path.startswith(('search', 'auth')):
                       continue
-                  ctx = raw[max(0, m.start()-400):m.start()+200]
-                  ctx = re.sub(r'<script.*?</script>', ' ', ctx, flags=re.S|re.I)
-                  ctx = re.sub(r'<[^>]+>', ' ', html.unescape(ctx))
-                  ctx = re.sub(r'\s+', ' ', ctx).strip()[-220:]
-                  seen[key] = [u, 1, ctx]
-              out += [f'## /{page}', f'URL: {url}', f'HTML bytes: {len(raw)}', 'Headings: ' + ' | '.join(heads[:30]), f'Unique googleusercontent images: {len(seen)}', '']
-              for i, (key, (u, n, ctx)) in enumerate(seen.items(), 1):
-                  out.append(f'{i}. x{n} {u}')
-                  out.append(f'   context: {ctx}')
-              out.append('')
-          out += ['# Repository pages', '']
-          for p in sorted(Path('.').rglob('*.html')):
-              raw = p.read_text('utf-8', 'replace')
-              heads = []
-              for m in re.finditer(r'<h[123][^>]*>(.*?)</h[123]>', raw, re.S|re.I):
-                  t = re.sub(r'<[^>]+>', ' ', html.unescape(m.group(1)))
-                  t = re.sub(r'\s+', ' ', t).strip()
-                  if t:
-                      heads.append(t)
-              out.append(f'- {p}: ' + ' | '.join(heads[:20]))
-          Path('image-inventory.md').write_text('\n'.join(out) + '\n', 'utf-8')
-          print('\n'.join(out))
-      - name: Commit inventory
+                  seen_pages.add(path)
+                  queue.append(path)
+              title = re.sub(r'^FAIREEH\s*-\s*', '', parser.title).strip() or (page.rsplit('/', 1)[-1].replace('-', ' ').title() if page else 'FAIREEH')
+              images, seen_keys = [], set()
+              for i, item in enumerate(parser.items):
+                  if item['kind'] not in ('img', 'bg'):
+                      continue
+                  k = key_of(item['url'])
+                  if k in seen_keys:
+                      continue
+                  seen_keys.add(k)
+                  following = ''
+                  for nxt in parser.items[i+1:i+6]:
+                      if nxt['kind'] == 'text' and len(nxt['text']) > 2:
+                          following = nxt['text']
+                          break
+                  item['following'] = following
+                  images.append(item)
+              hero = images[0] if images and images[0]['kind'] == 'bg' else None
+              content = images[1:] if hero else images
+              target = Path('index.html') if not page else Path(page) / 'index.html'
+              created = False
+              if not target.exists():
+                  template = Path('network/people/index.html')
+                  doc = template.read_text('utf-8') if template.exists() else Path('index.html').read_text('utf-8')
+                  prefix0 = '../' * len(target.parent.parts)
+                  doc = doc.replace('../../', prefix0)
+                  doc = re.sub(r'<title>.*?</title>', f'<title>{html.escape(title)} - FAIREEH</title>', doc, flags=re.S)
+                  doc = re.sub(r'(<main[^>]*>).*?(</main>)', r'\1<h1>' + html.escape(title) + r'</h1><p>Content from <a href="' + url + r'">faireeh.org</a>.</p>\2', doc, flags=re.S)
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  created = True
+                  totals['created'] += 1
+              else:
+                  doc = target.read_text('utf-8')
+              doc = re.sub(r'<!-- faireeh-images:start -->.*?<!-- faireeh-images:end -->\s*', '', doc, flags=re.S)
+              doc = re.sub(r'<(?:link|meta)[^>]*data-faireeh-import[^>]*>\s*', '', doc)
+              prefix = '../' * len(target.parent.parts) if page else ''
+              def figure(item, index, hero_fig=False):
+                  name = download(item['url'], page, index, hero_fig)
+                  if not name:
+                      return ''
+                  alt = item.get('alt', '')
+                  caption = ''
+                  if alt and len(alt) <= 120:
+                      caption = alt
+                  elif item.get('following') and 3 <= len(item['following']) <= 80 and '.' not in item['following'] and item['following'].lower() not in ('read more', 'learn more', 'view more'):
+                      alt = caption = item['following']
+                  if not alt:
+                      alt = f"{item.get('heading') or title} image {index}"
+                  cap = f'<figcaption>{html.escape(caption)}</figcaption>' if caption and not hero_fig else ''
+                  return f'<figure><img src="{prefix}assets/images/{name}" alt="{html.escape(alt, quote=True)}" loading="lazy">{cap}</figure>'
+              insertions, names = [], []
+              if hero:
+                  fig = figure(hero, 1, True)
+                  if fig:
+                      names.append(fig.split('assets/images/')[1].split('"')[0])
+                      block = f'<!-- faireeh-images:start --><div class="faireeh-hero-image">{fig}</div><!-- faireeh-images:end -->\n'
+                      m = re.search(r'<section[^>]*class="[^"]*hero[^"]*"[^>]*>.*?</section>', doc, re.S|re.I)
+                      pos = m.end() if m else (re.search(r'</h1>', doc, re.I).end() if re.search(r'</h1>', doc, re.I) else len(doc))
+                      insertions.append((pos, block))
+              groups, order = {}, []
+              for idx, item in enumerate(content, 2 if hero else 1):
+                  fig = figure(item, idx)
+                  if not fig:
+                      continue
+                  names.append(fig.split('assets/images/')[1].split('"')[0])
+                  head = item.get('heading', '')
+                  if head not in groups:
+                      groups[head] = []
+                      order.append(head)
+                  groups[head].append(fig)
+              append_blocks = []
+              for head in order:
+                  block = '<!-- faireeh-images:start --><div class="faireeh-gallery">' + ''.join(groups[head]) + '</div><!-- faireeh-images:end -->\n'
+                  pos = None
+                  if head and head != title:
+                      for m in re.finditer(r'<h[23][^>]*>(.*?)</h[23]>', doc, re.S|re.I):
+                          htext = re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', html.unescape(m.group(1)))).strip()
+                          if htext == head:
+                              pos = m.end()
+                              break
+                  if pos is None:
+                      append_blocks.append(block)
+                  else:
+                      insertions.append((pos, block))
+              if append_blocks:
+                  m = re.search(r'</main>', doc, re.I)
+                  insertions.append((m.start() if m else len(doc), ''.join(append_blocks)))
+              for pos, block in sorted(insertions, key=lambda x: x[0], reverse=True):
+                  doc = doc[:pos] + '\n' + block + doc[pos:]
+              totals['insertions'] += len(names)
+              totals['embeds'] += len(parser.embeds)
+              head_extra = ''
+              if parser.icon and 'atari-embeds' not in parser.icon:
+                  icon_name = download(parser.icon, page, 'icon')
+                  if icon_name:
+                      head_extra += f'<link rel="icon" data-faireeh-import href="{prefix}assets/images/{icon_name}">\n'
+              if parser.og and 'atari-embeds' not in parser.og:
+                  og_name = download(parser.og, page, 'og')
+                  if og_name:
+                      head_extra += f'<meta property="og:image" data-faireeh-import content="https://faireeh.github.io/assets/images/{og_name}">\n'
+              if head_extra and '</head>' in doc:
+                  doc = doc.replace('</head>', head_extra + '</head>', 1)
+              target.write_text(doc, 'utf-8')
+              report.append(f"- /{page} -> {target}: hero={1 if hero else 0}, content={len(content)}, inserted={len(names)}{', page created' if created else ''}, embeds skipped={len(parser.embeds)}; files: {', '.join(names) if names else 'none'}")
+          css = Path('assets/style.css')
+          if css.exists():
+              style = css.read_text('utf-8')
+              if 'faireeh-hero-image' not in style:
+                  style += '\n/* Images imported from faireeh.org */\n.faireeh-hero-image{margin:32px 0}.faireeh-hero-image figure{margin:0}.faireeh-hero-image img{width:100%;height:auto;display:block;border-radius:12px}.faireeh-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:24px 0}.faireeh-gallery figure{margin:0}.faireeh-gallery img{width:100%;aspect-ratio:4/3;object-fit:contain;background:#f7f7f7;border:1px solid #e5e5e5;border-radius:12px;display:block}.faireeh-gallery figcaption{font-size:.9rem;color:#555;margin-top:6px;text-align:center}\n'
+                  css.write_text(style, 'utf-8')
+          inv = Path('image-inventory.md')
+          if inv.exists():
+              inv.unlink()
+          lines = ['# Image import report', '', f"Original pages visited: {totals['pages']}", f"Target pages created: {totals['created']}", f"Unique image files downloaded: {sum(1 for v in cache.values() if v)}", f"Image insertions into pages: {totals['insertions']}", f"Embedded frames skipped (not images): {totals['embeds']}", '', '## Pages', ''] + report + ['', '## Failures', ''] + ([f'- {f}' for f in failures] or ['- none']) + ['']
+          Path('image-import-report.md').write_text('\n'.join(lines), 'utf-8')
+          print('\n'.join(lines))
+      - name: Commit imported images
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add image-inventory.md
-          git diff --cached --quiet || git commit -m 'Inventory images on faireeh.org'
+          git add -A
+          git diff --cached --quiet || git commit -m 'Add images from faireeh.org'
           git push
