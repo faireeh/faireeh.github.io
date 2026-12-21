@@ -262,10 +262,18 @@ jobs:
               else:
                   style += '\n' + new_css
               css.write_text(style, 'utf-8')
+          referenced = set()
+          for p in Path('.').rglob('*.html'):
+              referenced.update(re.findall(r'assets/images/([^\"\' )]+)', p.read_text('utf-8', 'replace')))
+          pruned = 0
+          for f in IMGDIR.iterdir():
+              if f.is_file() and f.name not in referenced:
+                  f.unlink()
+                  pruned += 1
           inv = Path('image-inventory.md')
           if inv.exists():
               inv.unlink()
-          lines = ['# Image import report', '', f"Original pages visited: {totals['pages']}", f"Target pages created: {totals['created']}", f"Unique image files downloaded: {sum(1 for v in cache.values() if v)}", f"Image insertions into pages: {totals['insertions']}", f"Embedded frames skipped (not images): {totals['embeds']}", '', '## Pages', ''] + report + ['', '## Failures', ''] + ([f'- {f}' for f in failures] or ['- none']) + ['']
+          lines = ['# Image import report', '', f"Original pages visited: {totals['pages']}", f"Target pages created: {totals['created']}", f"Unique image files downloaded: {sum(1 for v in cache.values() if v)}", f"Image files referenced by pages: {len(referenced)}", f"Unreferenced image files pruned: {pruned}", f"Image insertions into pages: {totals['insertions']}", f"Embedded frames skipped (not images): {totals['embeds']}", '', '## Pages', ''] + report + ['', '## Failures', ''] + ([f'- {f}' for f in failures] or ['- none']) + ['']
           Path('image-import-report.md').write_text('\n'.join(lines), 'utf-8')
           print('\n'.join(lines))
       - name: Commit imported images
