@@ -185,13 +185,15 @@ jobs:
                   if not name:
                       return ''
                   alt = item.get('alt', '')
+                  if hero_fig or alt.lower() in ('report abuse', 'back to', 'image', 'img') or alt.lower().startswith('back to'):
+                      alt = ''
                   caption = ''
                   if alt and len(alt) <= 120:
                       caption = alt
-                  elif item.get('following') and 3 <= len(item['following']) <= 80 and '.' not in item['following'] and item['following'].lower() not in ('read more', 'learn more', 'view more'):
+                  elif item.get('following') and 3 <= len(item['following']) <= 80 and '.' not in item['following'] and item['following'].lower() not in ('read more', 'learn more', 'view more', 'report abuse'):
                       alt = caption = item['following']
                   if not alt:
-                      alt = f"{item.get('heading') or title} image {index}"
+                      alt = f"{title} image {index}" if hero_fig else f"{item.get('heading') or title} image {index}"
                   cap = f'<figcaption>{html.escape(caption)}</figcaption>' if caption and not hero_fig else ''
                   return f'<figure><img src="{prefix}assets/images/{name}" alt="{html.escape(alt, quote=True)}" loading="lazy">{cap}</figure>'
               insertions, names = [], []
@@ -247,13 +249,19 @@ jobs:
               if head_extra and '</head>' in doc:
                   doc = doc.replace('</head>', head_extra + '</head>', 1)
               target.write_text(doc, 'utf-8')
-              report.append(f"- /{page} -> {target}: hero={1 if hero else 0}, content={len(content)}, inserted={len(names)}{', page created' if created else ''}, embeds skipped={len(parser.embeds)}; files: {', '.join(names) if names else 'none'}")
+              verified = target.read_text('utf-8').count('assets/images/')
+              if verified < len(names):
+                  failures.append(f'{page or "home"}: inserted {len(names)} but only {verified} image references in {target}')
+              report.append(f"- /{page} -> {target}: hero={1 if hero else 0}, content={len(content)}, inserted={len(names)}, verified_refs={verified}, blocks={len(insertions)}{', page created' if created else ''}, embeds skipped={len(parser.embeds)}; files: {', '.join(names) if names else 'none'}")
           css = Path('assets/style.css')
           if css.exists():
               style = css.read_text('utf-8')
-              if 'faireeh-hero-image' not in style:
-                  style += '\n/* Images imported from faireeh.org */\n.faireeh-hero-image{margin:32px 0}.faireeh-hero-image figure{margin:0}.faireeh-hero-image img{width:100%;height:auto;display:block;border-radius:12px}.faireeh-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:24px 0}.faireeh-gallery figure{margin:0}.faireeh-gallery img{width:100%;aspect-ratio:4/3;object-fit:contain;background:#f7f7f7;border:1px solid #e5e5e5;border-radius:12px;display:block}.faireeh-gallery figcaption{font-size:.9rem;color:#555;margin-top:6px;text-align:center}\n'
-                  css.write_text(style, 'utf-8')
+              new_css = '/* Images imported from faireeh.org */\n.faireeh-hero-image{margin:32px 0}.faireeh-hero-image figure{margin:0}.faireeh-hero-image img{width:100%;height:auto;display:block;border-radius:12px}.faireeh-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:16px;margin:24px 0}.faireeh-gallery figure{margin:0}.faireeh-gallery img{width:100%;height:auto;background:#f7f7f7;border:1px solid #e5e5e5;border-radius:12px;display:block}.faireeh-gallery figcaption{font-size:.9rem;color:#555;margin-top:6px;text-align:center}\n'
+              if 'Images imported from faireeh.org' in style:
+                  style = re.sub(r'/\* Images imported from faireeh\.org \*/.*', new_css, style, flags=re.S)
+              else:
+                  style += '\n' + new_css
+              css.write_text(style, 'utf-8')
           inv = Path('image-inventory.md')
           if inv.exists():
               inv.unlink()
