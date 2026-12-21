@@ -190,7 +190,7 @@ jobs:
                   caption = ''
                   if alt and len(alt) <= 120:
                       caption = alt
-                  elif item.get('following') and 3 <= len(item['following']) <= 80 and '.' not in item['following'] and item['following'].lower() not in ('read more', 'learn more', 'view more', 'report abuse'):
+                  elif not hero_fig and item.get('following') and 3 <= len(item['following']) <= 80 and '.' not in item['following'] and item['following'].lower() not in ('read more', 'learn more', 'view more', 'report abuse'):
                       alt = caption = item['following']
                   if not alt:
                       alt = f"{title} image {index}" if hero_fig else f"{item.get('heading') or title} image {index}"
