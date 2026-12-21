@@ -17,3 +17,6 @@ h3{font-size:22px;margin:28px 0 10px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
 footer{border-top:1px solid #ddd;padding:24px;text-align:center;color:#555}
 img{max-width:100%;height:auto}
+
+/* Images imported from faireeh.org */
+.faireeh-hero-image{margin:32px 0}.faireeh-hero-image figure{margin:0}.faireeh-hero-image img{width:100%;height:auto;display:block;border-radius:12px}.faireeh-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:24px 0}.faireeh-gallery figure{margin:0}.faireeh-gallery img{width:100%;aspect-ratio:4/3;object-fit:contain;background:#f7f7f7;border:1px solid #e5e5e5;border-radius:12px;display:block}.faireeh-gallery figcaption{font-size:.9rem;color:#555;margin-top:6px;text-align:center}
