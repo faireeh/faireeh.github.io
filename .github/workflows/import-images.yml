@@ -1,0 +1,69 @@
+name: Import images from faireeh.org
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inventory original images
+        shell: python
+        run: |
+          import html, re, urllib.request
+          from pathlib import Path
+          PAGES = ['', 'about-faireeh', 'about-faireeh/vision', 'about-faireeh/purpose', 'approach', 'approach/philosophy', 'approach/mission', 'approach/programs', 'network', 'network/people', 'network/organization', 'publications', 'publications/digital-publications', 'publications/press', 'events', 'news', 'membership', 'donate', 'contact']
+          out = ['# Image inventory', '']
+          for page in PAGES:
+              url = 'https://www.faireeh.org/' + page
+              req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+              try:
+                  raw = urllib.request.urlopen(req, timeout=30).read().decode('utf-8', 'replace')
+              except Exception as e:
+                  out += [f'## /{page}', f'FETCH FAILED: {e}', '']
+                  continue
+              heads = []
+              for m in re.finditer(r'<h[123][^>]*>(.*?)</h[123]>', raw, re.S|re.I):
+                  t = re.sub(r'<[^>]+>', ' ', html.unescape(m.group(1)))
+                  t = re.sub(r'\s+', ' ', t).strip()
+                  if t and t not in heads:
+                      heads.append(t)
+              seen = {}
+              for m in re.finditer(r'https://[^\s\"\'<>\\)]+', raw):
+                  u = html.unescape(m.group(0)).replace('\\u003d', '=').replace('\\/', '/').rstrip('.,;')
+                  if 'googleusercontent.com' not in u:
+                      continue
+                  key = u.split('=')[0]
+                  if key in seen:
+                      seen[key][1] += 1
+                      continue
+                  ctx = raw[max(0, m.start()-400):m.start()+200]
+                  ctx = re.sub(r'<script.*?</script>', ' ', ctx, flags=re.S|re.I)
+                  ctx = re.sub(r'<[^>]+>', ' ', html.unescape(ctx))
+                  ctx = re.sub(r'\s+', ' ', ctx).strip()[-220:]
+                  seen[key] = [u, 1, ctx]
+              out += [f'## /{page}', f'URL: {url}', f'HTML bytes: {len(raw)}', 'Headings: ' + ' | '.join(heads[:30]), f'Unique googleusercontent images: {len(seen)}', '']
+              for i, (key, (u, n, ctx)) in enumerate(seen.items(), 1):
+                  out.append(f'{i}. x{n} {u}')
+                  out.append(f'   context: {ctx}')
+              out.append('')
+          out += ['# Repository pages', '']
+          for p in sorted(Path('.').rglob('*.html')):
+              raw = p.read_text('utf-8', 'replace')
+              heads = []
+              for m in re.finditer(r'<h[123][^>]*>(.*?)</h[123]>', raw, re.S|re.I):
+                  t = re.sub(r'<[^>]+>', ' ', html.unescape(m.group(1)))
+                  t = re.sub(r'\s+', ' ', t).strip()
+                  if t:
+                      heads.append(t)
+              out.append(f'- {p}: ' + ' | '.join(heads[:20]))
+          Path('image-inventory.md').write_text('\n'.join(out) + '\n', 'utf-8')
+          print('\n'.join(out))
+      - name: Commit inventory
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add image-inventory.md
+          git diff --cached --quiet || git commit -m 'Inventory images on faireeh.org'
+          git push
