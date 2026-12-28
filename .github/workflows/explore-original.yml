@@ -1,0 +1,57 @@
+name: explore-original
+on:
+  push:
+    paths: ['.github/workflows/explore-original.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  explore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q beautifulsoup4
+      - name: Crawl original
+        run: |
+          python3 - <<'PY'
+          import urllib.request, json, re
+          from urllib.parse import urljoin, urlparse, urldefrag
+          from bs4 import BeautifulSoup
+          BASE='https://www.faireeh.org/'
+          def fetch(u):
+              req=urllib.request.Request(u,headers={'User-Agent':'Mozilla/5.0'})
+              with urllib.request.urlopen(req,timeout=30) as r:
+                  return r.geturl(), r.read().decode('utf-8','ignore')
+          def clean(s): return ' '.join((s or '').split())
+          seen={}; queue=[BASE]; order=[]
+          while queue and len(order)<120:
+              u=urldefrag(queue.pop(0))[0]
+              if u in seen: continue
+              try: final,html=fetch(u)
+              except Exception as e:
+                  seen[u]={'url':u,'error':str(e)}; order.append(u); continue
+              soup=BeautifulSoup(html,'html.parser')
+              links=[]
+              for a in soup.find_all('a',href=True):
+                  href=urldefrag(urljoin(final,a['href']))[0]
+                  anc=[]; p=a.parent
+                  while p is not None and len(anc)<8:
+                      if getattr(p,'name',None): anc.append(p.name+('.'+'.'.join(p.get('class',[])) if p.get('class') else '')+('#'+p.get('id') if p.get('id') else ''))
+                      p=p.parent
+                  links.append({'text':clean(a.get_text(' ')),'href':href,'anc':anc})
+                  if urlparse(href).netloc in ('www.faireeh.org','faireeh.org') and href not in seen and href not in queue and not re.search(r'\.(jpg|jpeg|png|gif|svg|pdf|css|js|xml|ico)(\?|$)',href,re.I): queue.append(href)
+              imgs=[{'src':urljoin(final,im.get('src') or im.get('data-src')),'alt':im.get('alt','')} for im in soup.find_all('img') if im.get('src') or im.get('data-src')]
+              mains=[{'tag':m.name,'class':m.get('class'),'id':m.get('id'),'textlen':len(clean(m.get_text(' ')))} for m in soup.find_all(['main','article','section','div']) if len(clean(m.get_text(' ')))>200][:40]
+              seen[u]={'url':u,'final':final,'title':clean(soup.title.get_text() if soup.title else ''),'h1':[clean(x.get_text(' ')) for x in soup.find_all('h1')],'h2':[clean(x.get_text(' ')) for x in soup.find_all('h2')][:20],'textlen':len(clean(soup.get_text(' '))),'links':links,'images':imgs,'containers':mains}
+              order.append(u)
+          json.dump({'order':order,'pages':seen},open('_inventory.json','w'),ensure_ascii=False,indent=1)
+          print(len(order))
+          for u in order: print(u, seen[u].get('title'), seen[u].get('textlen'), len(seen[u].get('images',[])))
+          PY
+      - name: Commit inventory
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add _inventory.json
+          git commit -m 'Inventory original faireeh.org structure' || exit 0
+          git push
