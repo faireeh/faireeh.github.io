@@ -1,0 +1,44 @@
+name: Depth3 audit and design
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [inventory, apply]
+        default: inventory
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run
+        env:
+          MODE: ${{ inputs.mode }}
+        run: |
+          python3 - <<'PY'
+          import os,re,pathlib,html,urllib.parse
+          root=pathlib.Path('.')
+          def clean(s): return html.unescape(re.sub(r'<[^>]+>',' ',s)).strip() if s else ''
+          def title_of(t):
+           m=re.search(r'<title[^>]*>(.*?)</title>',t,re.S|re.I); return clean(m.group(1)) if m else ''
+          files=sorted([p for p in root.rglob('*.html') if '.git' not in p.parts])
+          print('TOTAL_HTML',len(files))
+          for p in files:
+           t=p.read_text(errors='ignore')
+           depth=len(p.parts)-1
+           hero=re.search(r'class="hero".*?<img[^>]+src="([^"]+)"',t,re.S|re.I)
+           nav=re.search(r'class="local-nav"(.*?)</nav>',t,re.S|re.I)
+           rows=nav.group(1).count('nav-row') if nav else 0
+           h1=[clean(x) for x in re.findall(r'<h1[^>]*>(.*?)</h1>',t,re.S|re.I)]
+           h2=len(re.findall(r'<h2[ >]',t,re.I))
+           imgs=re.findall(r'<img[^>]+src="([^"]+)"',t,re.I)
+           broken=[]
+           for src in imgs:
+            if src.startswith(('http','data:','//')): continue
+            q=urllib.parse.unquote(src.split('?')[0].split('#')[0])
+            target=(root/q.lstrip('/')) if q.startswith('/') else (p.parent/q)
+            if not target.exists(): broken.append(src)
+           print(f"PAGE depth={depth} path={p} title={title_of(t)!r} hero={hero.group(1) if hero else '-'} navrows={rows} h1={h1[:2]} h2={h2} imgs={len(imgs)} broken={broken} landing={'landing-list' in t}")
+          PY
