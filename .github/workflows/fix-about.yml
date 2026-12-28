@@ -47,7 +47,7 @@ jobs:
           for sha in log:
               try:
                   t=subprocess.check_output(['git','show',f'{sha}:.github/workflows/fix-about.yml'],text=True)
-                  if "about='''" in t:
+                  if 'Vision Statement' in t:
                       src=t; break
               except Exception:
                   pass
