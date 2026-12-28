@@ -14,11 +14,11 @@ jobs:
       - name: Rebuild from original faireeh.org
         run: |
           python3 - <<'PY'
-          import urllib.request, json, re, os, hashlib, html, shutil
-          from urllib.parse import urljoin, urlparse, parse_qs, unquote
+          import urllib.request, json, re, os, hashlib, html
+          from urllib.parse import urljoin, urlparse, parse_qs
           from bs4 import BeautifulSoup
           BASE='https://www.faireeh.org'
-          PATHS=['/','/home','/about-faireeh','/about-faireeh/vision','/about-faireeh/purpose','/approach','/approach/philosophy','/approach/mission','/approach/programs','/network','/network/people','/network/organization','/publications','/publications/digital-library','/events','/news','/membership','/donate','/contact','/research','/journal','/events/fys/fys-2025-1','/events/fys/fys-2025-2','/events/fys/fys-2025-3','/donate/zeffy','/research/projects','/research/open-knowledge']
+          PATHS=['/','/home','/about-faireeh','/about-faireeh/vision','/about-faireeh/purpose','/approach','/approach/philosophy','/approach/mission','/approach/programs','/network','/network/people','/network/organization','/publications','/publications/digital-library','/events','/news','/membership','/donate','/contact','/research','/events/fys/fys-2025-1','/events/fys/fys-2025-2','/events/fys/fys-2025-3','/donate/zeffy','/research/projects','/research/open-knowledge']
           MENU=[('Home','/',[]),('About FAIREEH','/about-faireeh',[('Vision','/about-faireeh/vision'),('Purpose','/about-faireeh/purpose')]),('Approach','/approach',[('Philosophy','/approach/philosophy'),('Mission','/approach/mission'),('Programs','/approach/programs')]),('Network','/network',[('People','/network/people'),('Organization','/network/organization')]),('Publications','/publications',[('Digital Library','/publications/digital-library'),('FAIREEH Press','https://press.faireeh.org')]),('Events','/events',[]),('News','/news',[]),('Membership','/membership',[]),('Donate','/donate',[]),('Contact','/contact',[])]
           def fetch(u):
               req=urllib.request.Request(u,headers={'User-Agent':'Mozilla/5.0'})
@@ -54,6 +54,7 @@ jobs:
                   if q: href=q; u=urlparse(href)
               if u.netloc in ('www.faireeh.org','faireeh.org'):
                   p=u.path.rstrip('/') or '/'
+                  if p=='/journal': p='/publications'
                   if p in PATHS: return rel(cur,p)+(('#'+u.fragment) if u.fragment else '')
                   return href
               if href.startswith('http'): externals.add(href)
@@ -73,9 +74,11 @@ jobs:
                   out.append('</li>')
               out.append('</ul></nav></div></header>')
               return ''.join(out)
-          summary_pages=[]
+          summary_pages=[]; skipped=[]
           for path in PATHS:
-              final,ct,data=fetch(BASE+path)
+              try: final,ct,data=fetch(BASE+path)
+              except Exception as e:
+                  skipped.append([path,str(e)]); continue
               soup=BeautifulSoup(data.decode('utf-8','ignore'),'html.parser')
               title=clean(soup.title.get_text() if soup.title else 'FAIREEH')
               main=soup.select_one('div.UtePc') or soup.body
@@ -93,18 +96,14 @@ jobs:
                   if src.startswith('//'): src='https:'+src
                   if src: im['src']=local_img(urljoin(final,src),path)
                   im['loading']='lazy'
-              for a in main.find_all('a',href=True):
-                  a['href']=fix_link(a['href'],path)
+              for a in main.find_all('a',href=True): a['href']=fix_link(a['href'],path)
               for fr in main.find_all('iframe'):
                   if fr.get('src'): fr['src']=urljoin(final,fr['src'])
               allowed={'p','h1','h2','h3','h4','h5','h6','ul','ol','li','a','img','br','strong','b','em','i','u','table','thead','tbody','tr','td','th','blockquote','iframe','hr','sup','sub'}
               for el in list(main.find_all(True)):
-                  if el.name not in allowed:
-                      el.unwrap()
+                  if el.name not in allowed: el.unwrap()
                   else:
-                      keep={}
-                      for k in ('href','src','alt','title','colspan','rowspan','loading'):
-                          if el.get(k): keep[k]=el.get(k)
+                      keep={k:el.get(k) for k in ('href','src','alt','title','colspan','rowspan','loading') if el.get(k)}
                       if el.name=='iframe': keep['allowfullscreen']=''
                       el.attrs=keep
               for _ in range(4):
@@ -116,12 +115,13 @@ jobs:
               out='index.html' if path=='/' else path.strip('/')+'/index.html'
               os.makedirs(os.path.dirname(out) or '.',exist_ok=True)
               open(out,'w',encoding='utf-8').write(page)
-              summary_pages.append({'path':path,'file':out,'title':title,'textlen':len(clean(BeautifulSoup(body,'html.parser').get_text(' '))),'images':len(BeautifulSoup(body,'html.parser').find_all('img'))})
+              bs=BeautifulSoup(body,'html.parser')
+              summary_pages.append({'path':path,'file':out,'title':title,'textlen':len(clean(bs.get_text(' '))),'images':len(bs.find_all('img')),'links':[a.get('href') for a in bs.find_all('a',href=True)]})
               print(path,title,summary_pages[-1]['textlen'],summary_pages[-1]['images'])
           targets={p['file'] for p in summary_pages}
           removed=[]
           for root,dirs,files in os.walk('.'):
-              if '/.git' in root or root.startswith('./.git'): continue
+              if '.git' in root: continue
               for f in files:
                   fp=os.path.join(root,f)[2:]
                   if fp.endswith('.html') and fp not in targets:
@@ -133,8 +133,8 @@ jobs:
                   os.remove('assets/'+f); removed_assets.append(f)
           for f in ['_inventory.json','.github/workflows/explore-original.yml','.github/workflows/restore-original.yml']:
               if os.path.exists(f): os.remove(f)
-          json.dump({'menu':[m[0] for m in MENU],'pages':summary_pages,'page_count':len(summary_pages),'unique_images':len(used),'image_placements':placements,'removed_html':removed,'removed_assets_count':len(removed_assets),'image_failures':failures,'external_links':sorted(externals)},open('_restore-summary.json','w'),ensure_ascii=False,indent=1)
-          print('PAGES',len(summary_pages),'UNIQUE_IMAGES',len(used),'PLACEMENTS',placements,'REMOVED',removed)
+          json.dump({'menu':[m[0] for m in MENU],'pages':summary_pages,'page_count':len(summary_pages),'unique_images':len(used),'image_placements':placements,'removed_html':removed,'removed_assets_count':len(removed_assets),'image_failures':failures,'skipped':skipped,'external_links':sorted(externals)},open('_restore-summary.json','w'),ensure_ascii=False,indent=1)
+          print('PAGES',len(summary_pages),'UNIQUE_IMAGES',len(used),'PLACEMENTS',placements,'REMOVED',removed,'SKIPPED',skipped)
           PY
       - name: Commit rebuilt site
         run: |
