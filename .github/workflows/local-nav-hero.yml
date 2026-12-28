@@ -30,7 +30,7 @@ jobs:
                   sec = p.parts[0]
                   label = page_title(s) or sec.replace('-',' ').title()
                   subs = []
-                  m = re.search(r'<div class="section">(.*?)</div>', s, re.S)
+                  m = re.search(r'<section class="section-links"[^>]*>(.*?)</section>', s, re.S)
                   if m:
                       for href, text in re.findall(r'<a[^>]+href="([^"]+)"[^>]*>(.*?)</a>', m.group(1), re.S):
                           text = html.unescape(re.sub(r'<[^>]+>','',text)).strip()
@@ -53,10 +53,10 @@ jobs:
               s = orig = p.read_text(encoding='utf-8')
               links = ''.join(f'<a href="{html.escape(u,quote=True)}">{html.escape(t)}</a>' for u,t in subs)
               nav = f'<nav class="nav" aria-label="Main"><a href="/">Home</a><a href="/{sec}/">{html.escape(label)}</a>{links}</nav>'
-              s, n = re.subn(r'<nav[^>]*class="nav"[^>]*>.*?</nav>', nav, s, count=1, flags=re.S)
+              s, n = re.subn(r'<nav\b[^>]*>.*?</nav>', nav, s, count=1, flags=re.S)
               title = page_title(s) or label
               if 'class="hero-overlay"' not in s:
-                  m = re.search(r'<img[^>]*class="hero"[^>]*>', s)
+                  m = re.search(r'<img[^>]*>', s)
                   if not m:
                       nohero.append(str(p))
                   else:
