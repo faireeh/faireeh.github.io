@@ -6,6 +6,10 @@ on:
         type: choice
         options: [inventory, apply]
         default: inventory
+      section:
+        type: choice
+        options: [all, events, publications, home]
+        default: all
 permissions:
   contents: write
 jobs:
@@ -16,24 +20,105 @@ jobs:
       - name: Run
         env:
           MODE: ${{ inputs.mode }}
+          SECTION: ${{ inputs.section }}
         run: |
           python3 - <<'PY'
-          import re,pathlib,html,urllib.parse
+          import os,re,pathlib,html
           root=pathlib.Path('.')
+          MODE=os.environ.get('MODE','inventory'); SEC=os.environ.get('SECTION','all')
           def clean(s): return ' '.join(html.unescape(re.sub(r'<[^>]+>',' ',s or '')).split())
+          def title(p):
+           t=p.read_text(errors='ignore'); m=re.search(r'<title[^>]*>(.*?)</title>',t,re.S|re.I)
+           s=clean(m.group(1)) if m else p.parent.name
+           return re.sub(r'^FAIREEH\s*[-|]\s*','',s) or s
+          def summary(p):
+           t=p.read_text(errors='ignore')
+           for m in re.finditer(r'<p[^>]*>(.*?)</p>',t,re.S|re.I):
+            s=clean(m.group(1))
+            if len(s)>40: return s[:220]
+           return ''
           files=sorted([p for p in root.rglob('*.html') if '.git' not in p.parts])
-          print('TOTAL',len(files))
+          print('TOTAL',len(files),'MODE',MODE,'SECTION',SEC)
           for p in files:
            t=p.read_text(errors='ignore')
-           title=clean((re.search(r'<title[^>]*>(.*?)</title>',t,re.S|re.I) or [None,''])[1])
-           hero=re.search(r'hero-photo.*?<img[^>]+src="([^"]+)"',t,re.S|re.I)
-           imgs=re.findall(r'<img[^>]+src="([^"]+)"',t,re.I)
-           broken=[]
-           for src in imgs:
-            if src.startswith(('http','data:','//')): continue
-            q=urllib.parse.unquote(src.split('?')[0].split('#')[0])
-            target=(root/q.lstrip('/')) if q.startswith('/') else (p.parent/q)
-            if not target.exists(): broken.append(src)
-           kids=sorted([c.name for c in p.parent.iterdir() if c.is_dir() and (c/'index.html').exists()]) if p.name=='index.html' else []
-           print(f"INV d{len(p.parts)-1} {p} | {title} | hero={hero.group(1) if hero else '-'} nav={'local-nav' in t} subsub={'nav-subsub' in t} land={'landing-list' in t} h2={len(re.findall(r'<h2[ >]',t,re.I))} imgs={len(imgs)} broken={broken} kids={kids}")
+           print(f"INV d{len(p.parts)-1} {p} hero={'hero-photo' in t} nav={'local-nav' in t} subsub={'nav-subsub' in t and 'class=\"nav-subsub\"' in t} subpages={'subpages' in t}")
+          if MODE!='apply': raise SystemExit
+          changed=[]
+          def save(p,t):
+           if p.exists() and p.read_text(errors='ignore')==t: return
+           p.parent.mkdir(parents=True,exist_ok=True); p.write_text(t); changed.append(str(p)); print('CHANGED',p)
+          def ensure_css(t):
+           if '.nav-subsub' not in t:
+            t=t.replace('</style>','.local-nav .nav-subsub{margin-left:44px;font-size:15px}\n</style>',1)
+           return t
+          # Depth-3 nav rows
+          for p in files:
+           if len(p.parts)-1<3: continue
+           if SEC!='all' and p.parts[0]!=SEC: continue
+           t=p.read_text(errors='ignore'); orig=t
+           if 'class="nav-subsub"' in t: continue
+           m=re.search(r'(<nav class="local-nav"[^>]*>)(.*?)(</nav>)',t,re.S|re.I)
+           if not m: print('NO NAV',p); continue
+           inner=m.group(2)
+           top=re.search(r'<div class="nav-top">.*?</div>',inner,re.S|re.I)
+           sub=re.search(r'<div class="nav-sub">(.*?)</div>',inner,re.S|re.I)
+           if not top or not sub: print('NAV SHAPE',p); continue
+           sibs=sorted([c for c in p.parent.parent.iterdir() if c.is_dir() and (c/'index.html').exists()])
+           links=[]
+           for c in sibs:
+            cur=' aria-current="page"' if c.name==p.parent.name else ''
+            links.append(f'<a href="../{c.name}/"{cur}>{html.escape(title(c/"index.html"))}</a>')
+           row3='<div class="nav-subsub">\u2514 '+' <span aria-hidden="true">|</span> '.join(links)+'</div>'
+           if (p.parent.parent/'index.html').exists():
+            row2=re.sub(r' aria-current="page"','',sub.group(0))
+           else:
+            label=p.parent.parent.name.upper() if len(p.parent.parent.name)<=4 else p.parent.parent.name.replace('-',' ').title()
+            row2=f'<div class="nav-sub">\u2514 <a href="../">{html.escape(label)}</a></div>'
+           newnav=m.group(1)+top.group(0)+row2+row3+m.group(3)
+           t=t[:m.start()]+newnav+t[m.end():]
+           save(p,ensure_css(t))
+          # FYS landing (parent of depth-3 event pages, was missing)
+          if SEC in ('all','events'):
+           fys=root/'events/fys/index.html'
+           if not fys.exists():
+            ev=(root/'events/index.html').read_text(errors='ignore')
+            style=re.search(r'<style>.*?</style>',ev,re.S|re.I).group(0)
+            hero=re.search(r'hero-photo.*?<img[^>]+src="([^"]+)"',ev,re.S|re.I).group(1)
+            hero='../../'+hero[3:] if hero.startswith('../') else hero
+            kids=sorted([c for c in fys.parent.iterdir() if c.is_dir() and (c/'index.html').exists()])
+            items=''
+            for c in kids:
+             items+=f'<div class="subpage"><h2>{html.escape(title(c/"index.html"))}</h2><p>{html.escape(summary(c/"index.html"))}</p><p><a class="read-btn" href="{c.name}/">Read more \u2192</a></p></div>'
+            page=f'''<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>FAIREEH - FYS</title>{style}</head><body><figure class="hero-photo"><img src="{hero}" alt="FYS"><figcaption><h1>FYS</h1></figcaption></figure><nav class="local-nav" aria-label="Section"><div class="nav-top"><a href="../../">Home</a> <span aria-hidden="true">|</span> <a href="../">Events</a></div><div class="nav-sub">\u2514 <a href="./" aria-current="page">FYS</a></div></nav><main><section class="subpages">{items}</section></main><footer><p>FAIREEH</p></footer></body></html>'''
+            save(fys,ensure_css(page))
+          # Digital Library landing: vertical child list
+          if SEC in ('all','publications'):
+           p=root/'publications/digital-library/index.html'; t=p.read_text(errors='ignore')
+           if 'class="subpages"' not in t:
+            j=root/'publications/digital-library/journal/index.html'
+            block=f'<section class="subpages"><div class="subpage"><h2>{html.escape(title(j))}</h2><p>{html.escape(summary(j))}</p><p><a class="read-btn" href="journal/">Read more \u2192</a></p></div></section>'
+            t=t.replace('</main>',block+'</main>',1) if '</main>' in t else t.replace('</body>',block+'</body>',1)
+            save(p,ensure_css(t))
+          # Home duplicate page: apply About format, preserve body text
+          if SEC in ('all','home'):
+           p=root/'home/index.html'; t=p.read_text(errors='ignore')
+           if 'hero-photo' not in t:
+            about=(root/'about-faireeh/index.html').read_text(errors='ignore')
+            style=re.search(r'<style>.*?</style>',about,re.S|re.I).group(0)
+            body=re.search(r'<body[^>]*>(.*)</body>',t,re.S|re.I)
+            content=body.group(1) if body else t
+            content=re.sub(r'<(script|style)[^>]*>.*?</\1>','',content,flags=re.S|re.I)
+            content=re.sub(r'<(header|nav|footer)[^>]*>.*?</\1>','',content,flags=re.S|re.I)
+            img=re.search(r'<img[^>]+src="([^"]+)"[^>]*>',content,re.I)
+            hero=img.group(1) if img else ''
+            if img: content=content[:img.start()]+content[img.end():]
+            content=re.sub(r'<h1[^>]*>.*?</h1>','',content,count=1,flags=re.S|re.I)
+            herohtml=f'<figure class="hero-photo"><img src="{hero}" alt="Home"><figcaption><h1>Home</h1></figcaption></figure>' if hero else '<figure class="hero-photo"><figcaption><h1>Home</h1></figcaption></figure>'
+            page=f'''<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>FAIREEH - Home</title>{style}</head><body>{herohtml}<nav class="local-nav" aria-label="Section"><div class="nav-top"><a href="../" aria-current="page">Home</a></div></nav><main>{content}</main><footer><p>FAIREEH</p></footer></body></html>'''
+            save(p,ensure_css(page))
+          print('CHANGED_LIST',changed)
           PY
+          git config user.name "faireeh"
+          git config user.email "office@faireeh.org"
+          git add -A -- '*.html'
+          if git diff --cached --quiet; then echo "No changes"; else git commit -m "Apply About format to depth-3+ and remaining pages ($SECTION)"; git push; fi
