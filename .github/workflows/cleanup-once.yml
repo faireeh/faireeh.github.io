@@ -1,0 +1,95 @@
+name: Cleanup site once
+on:
+  push:
+    paths:
+      - '.github/workflows/cleanup-once.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inventory and clean site
+        run: |
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+          root = Path('.')
+          htmls = sorted(p for p in root.rglob('*.html') if '.git' not in p.parts)
+          print('HTML_COUNT', len(htmls))
+          for p in htmls:
+              s = p.read_text(errors='ignore')
+              t = re.search(r'<title>(.*?)</title>', s, re.S|re.I)
+              links = re.findall(r'href=["\']([^"\']+)', s)
+              imgs = re.findall(r'<img[^>]+src=["\']([^"\']+)', s)
+              print('PAGE', p, '|', (t.group(1).strip() if t else ''), '| links:', links, '| images:', imgs)
+          def prefix(p):
+              d = len(p.parts) - 1
+              return '../' * d if d else './'
+          for p in htmls:
+              if str(p) == 'home/index.html':
+                  continue
+              s = p.read_text(errors='ignore')
+              pre = prefix(p)
+              def google(m):
+                  txt = re.sub(r'<[^>]+>', '', m.group(3)).strip()
+                  if any(k in txt.lower() for k in ['regist', 'login', 'sign in']):
+                      print('KEEP_EXTERNAL', p, txt)
+                      return m.group(0)
+                  print('UNWRAP_GOOGLE', p, txt)
+                  return m.group(3)
+              s = re.sub(r'<a([^>]*?)href="https://sites\.google\.com[^"]*"([^>]*)>(.*?)</a>', google, s, flags=re.S|re.I)
+              s = re.sub(r'href="https?://faireeh\.github\.io/?', 'href="' + pre, s)
+              s = re.sub(r'(href|src)="/(?!/)', r'\1="' + pre, s)
+              s = re.sub(r"(href|src)='/(?!/)", r"\1='" + pre, s)
+              s = re.sub(r'<a[^>]*class="button"[^>]*>.*?</a>', '', s, flags=re.S|re.I)
+              p.write_text(s)
+          sections = {
+           'index.html': ('Explore FAIREEH', [('about-faireeh/','About','Vision, purpose, mission and philosophy.'),('approach/','Programs','Programs, research and publications.'),('network/','Network','People, organization and membership.'),('events/','Events & News','Events and current news.'),('donate/','Support','Donate, contact and membership.')]),
+           'about-faireeh/index.html': ('In this section', [('vision/','Vision','The future FAIREEH works toward.'),('purpose/','Purpose','Why FAIREEH exists.'),('../approach/mission/','Mission','What FAIREEH does.'),('../approach/philosophy/','Philosophy','Principles guiding the work.'),('../approach/','Approach','How the work is carried out.')]),
+           'approach/index.html': ('Programs', [('programs/','Programs','Current program areas.'),('../research/','Research','Research and consulting.'),('../publications/','Publications','Books, journals and library.')]),
+           'network/index.html': ('In this section', [('people/','People','People in the FAIREEH network.'),('organization/','Organization','How FAIREEH is organized.'),('../membership/','Membership','Join and participate.')]),
+           'events/index.html': ('Events & News', [('fys/','FAIREEH Youth Summit','Youth summit events.'),('../news/','News','Current FAIREEH news.')]),
+           'donate/index.html': ('Support', [('zeffy/','Donate via Zeffy','Make a donation.'),('../contact/','Contact','Contact FAIREEH.'),('../membership/','Membership','Join and participate.')]),
+          }
+          for name, (head, items) in sections.items():
+              p = Path(name)
+              if not p.exists():
+                  print('MISSING_SECTION', name); continue
+              s = p.read_text(errors='ignore')
+              if 'section-links' in s:
+                  continue
+              lis = ''.join('<li><a href="%s">%s</a> — %s</li>' % i for i in items)
+              block = '<section class="section-links"><h2>%s</h2><ul>%s</ul></section>' % (head, lis)
+              s = s.replace('</main>', block + '</main>', 1) if '</main>' in s else s + block
+              p.write_text(s)
+          Path('home/index.html').write_text('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=../"><link rel="canonical" href="../"><title>FAIREEH</title></head><body><p><a href="../">FAIREEH Home</a></p></body></html>\n')
+          js = '''(function(){var src=(document.currentScript&&document.currentScript.getAttribute("src"))||"assets/site.js";var pre=src.replace(/assets\\/site\\.js.*$/,"");if(!pre)pre="./";var items=[["Home",pre],["About",pre+"about-faireeh/"],["Programs",pre+"approach/"],["Network",pre+"network/"],["Events & News",pre+"events/"],["Support",pre+"donate/"]];var h=document.getElementById("site-header");if(h){h.innerHTML='<div class="wrap header-inner"><a class="brand" href="'+pre+'">FAIREEH</a><nav class="site-nav" aria-label="Main">'+items.map(function(i){return '<a href="'+i[1]+'">'+i[0]+'</a>';}).join("")+'</nav></div>';}var f=document.getElementById("site-footer");if(f){f.innerHTML='<div class="wrap"><p>FAIREEH — Foundation for AI Rights and Equity of Education and Healthcare</p><p><a href="mailto:office@faireeh.org">office@faireeh.org</a></p></div>';}})();\n'''
+          Path('assets/site.js').write_text(js)
+          css = Path('assets/style.css')
+          s = css.read_text(errors='ignore')
+          if 'clean-nav-overrides' not in s:
+              s += '\n/* clean-nav-overrides */\n.site-nav{display:flex;flex-wrap:wrap;gap:.35rem 1.25rem;align-items:center}.site-nav a{font-size:1rem;white-space:nowrap}.button{display:inline;background:none;color:var(--teal);padding:0;border-radius:0;text-decoration:underline;font-weight:600}.section-links{margin:2.5rem 0}.section-links ul{list-style:none;padding:0}.section-links li{padding:.55rem 0;border-top:1px solid var(--line)}.section-links a{font-weight:700}.card{background:#fff}@media(max-width:640px){.header-inner{align-items:flex-start;flex-direction:column;gap:.5rem}.site-nav{gap:.3rem 1rem}}\n'
+              css.write_text(s)
+          for p in sorted(root.rglob('*.html')):
+              if '.git' in p.parts: continue
+              s = p.read_text(errors='ignore')
+              for href in re.findall(r'(?:href|src)="([^"]+)"', s):
+                  if href.startswith(('http','mailto:','tel:','#','data:')): continue
+                  target = href.split('#')[0].split('?')[0]
+                  if not target: continue
+                  q = Path(os.path.normpath(p.parent / target))
+                  ok = q.exists() or (q / 'index.html').exists() or Path(str(q) + '.html').exists() or Path(str(q) + '/index.html').exists()
+                  if not ok: print('BROKEN', p, href)
+          os.remove('.github/workflows/cleanup-once.yml')
+          print('DONE')
+          PY
+      - name: Commit cleanup
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git diff --cached --quiet || git commit -m 'Clean up site structure and navigation'
+          git push
