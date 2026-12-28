@@ -19,31 +19,29 @@ jobs:
           UA={'User-Agent':'Mozilla/5.0'}
           def fetch(u):
               return urllib.request.urlopen(urllib.request.Request(u,headers=UA),timeout=60).read()
-          def og(page):
+          def images(page):
               s=fetch(page).decode('utf-8','ignore')
               m=re.search(r'property="og:image"[^>]*content="([^"]+)"',s) or re.search(r'content="([^"]+)"[^>]*property="og:image"',s)
-              urls=re.findall(r'https://lh3\.googleusercontent\.com/[^"\'\\ )]+',s)
+              urls=re.findall(r'https://lh[0-9a-z-]*\.googleusercontent\.com/[^"\'\\ )]+',s)
               return (html.unescape(m.group(1)) if m else None), [html.unescape(u) for u in urls]
-          purpose_img='../../assets/purpose-header.jpg'
-          ao,_=og('https://www.faireeh.org/about-faireeh')
-          vo,_=og('https://www.faireeh.org/about-faireeh/vision')
-          po,purls=og('https://www.faireeh.org/about-faireeh/purpose')
-          print('og about',ao); print('og vision',vo); print('og purpose',po); print('purpose urls',len(purls))
-          cand=([po] if po else [])+purls
+          ao,aurls=images('https://www.faireeh.org/about-faireeh')
+          vo,vurls=images('https://www.faireeh.org/about-faireeh/vision')
+          po,purls=images('https://www.faireeh.org/about-faireeh/purpose')
+          print('og about',ao,len(aurls)); print('og vision',vo,len(vurls)); print('og purpose',po,len(purls))
+          for u in purls: print('purpose candidate',u)
           best=None
-          for u in dict.fromkeys(cand):
+          for u in dict.fromkeys(([po] if po else [])+purls):
               try:
                   d=fetch(u); print(u,len(d),d[:4])
-                  if len(d)>20000:
-                      best=(u,d); break
+                  if len(d)>20000 and (best is None or len(d)>len(best[1])):
+                      best=(u,d)
               except Exception as e:
                   print('fetch fail',u,e)
           assert best, 'no purpose header image downloaded'
+          print('chosen purpose image',best[0],len(best[1]))
           d=best[1]; ext='webp' if d[:4]==b'RIFF' else ('png' if d[:4]==b'\x89PNG' else 'jpg')
           pathlib.Path(f'assets/purpose-header.{ext}').write_bytes(d)
           purpose_img=f'../../assets/purpose-header.{ext}'
-          print('saved',purpose_img,len(d))
-          # Recover content strings from previous workflow version in git history
           log=subprocess.check_output(['git','log','--all','--format=%H','--','.github/workflows/fix-about.yml'],text=True).splitlines()
           src=None
           for sha in log:
