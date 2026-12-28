@@ -91,14 +91,6 @@ jobs:
              items+=f'<div class="subpage"><h2>{html.escape(title(c/"index.html"))}</h2><p>{html.escape(summary(c/"index.html"))}</p><p><a class="read-btn" href="{c.name}/">Read more \u2192</a></p></div>'
             page=f'''<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>FAIREEH - FYS</title>{style}</head><body><figure class="hero-photo"><img src="{hero}" alt="FYS"><figcaption><h1>FYS</h1></figcaption></figure><nav class="local-nav" aria-label="Section"><div class="nav-top"><a href="../../">Home</a> <span aria-hidden="true">|</span> <a href="../">Events</a></div><div class="nav-sub">\u2514 <a href="./" aria-current="page">FYS</a></div></nav><main><section class="subpages">{items}</section></main><footer><p>FAIREEH</p></footer></body></html>'''
             save(fys,ensure_css(page))
-          # Digital Library landing: vertical child list
-          if SEC in ('all','publications'):
-           p=root/'publications/digital-library/index.html'; t=p.read_text(errors='ignore')
-           if 'class="subpages"' not in t:
-            j=root/'publications/digital-library/journal/index.html'
-            block=f'<section class="subpages"><div class="subpage"><h2>{html.escape(title(j))}</h2><p>{html.escape(summary(j))}</p><p><a class="read-btn" href="journal/">Read more \u2192</a></p></div></section>'
-            t=t.replace('</main>',block+'</main>',1) if '</main>' in t else t.replace('</body>',block+'</body>',1)
-            save(p,ensure_css(t))
           # Home duplicate page: apply About format, preserve body text
           if SEC in ('all','home'):
            p=root/'home/index.html'; t=p.read_text(errors='ignore')
