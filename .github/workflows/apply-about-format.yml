@@ -115,12 +115,7 @@ jobs:
            exec("[para.decompose() for para in list(main.find_all('p')) if txt(para) in ('Back to','Return to')]; [e.__delitem__('style') for e in main.find_all(True) if e.has_attr('style')]")
            for e in main.find_all('h1'): e.decompose()
            kids=[c for c in main.find_all(recursive=False) if getattr(c,'name',None)]
-           exec("changed=True
-while changed:
- changed=False
- for c in list(main.find_all(recursive=False)):
-  if c.name in ('div','section') and len(c.find_all(recursive=False))>1 and not set(c.get('class',[]))&{'subpages','works'}:
-   c.unwrap(); changed=True")
+           exec("changed=True\nwhile changed:\n changed=False\n for c in list(main.find_all(recursive=False)):\n  if c.name in ('div','section') and len(c.find_all(recursive=False))>1 and not set(c.get('class',[]))&{'subpages','works'}:\n   c.unwrap(); changed=True")
            prefix='../'*depth; sec_prefix='../'*(depth-1) if depth>1 else './'
            items=[]
            for sub in sublist:
