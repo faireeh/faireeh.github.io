@@ -84,7 +84,7 @@ jobs:
            if main0:
             for para in main0.find_all(['p','li','td']):
              if para.find_parent(class_=['section-links','home-sections','card','cards','hero-photo','local-nav']): continue
-             if len(txt(para))>80 and not txt(para).startswith('DATE &') and not(para.find('a') and any(a.get('href','').rstrip('/').endswith(sub) for a in para.find_all('a') for sub in sublist)): baseline.append(txt(para))
+             if len(txt(para))>80 and not (landing and sec=='events') and not txt(para).startswith('DATE &') and not(para.find('a') and any(a.get('href','').rstrip('/').endswith(sub) for a in para.find_all('a') for sub in sublist)): baseline.append(txt(para))
            hi=hero(s); hero_src=hi.get('src') if hi else ''; hero_alt=hi.get('alt','') if hi else ''
            if hero_src and exists_local(p,hero_src)=='False':
             fname=pathlib.Path(hero_src).name; cand=list(pathlib.Path('assets').rglob(fname))
