@@ -1,0 +1,42 @@
+name: Depth3 repair
+on:
+  workflow_dispatch:
+    inputs:
+      section:
+        type: choice
+        options: [all, events, home]
+        default: all
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Repair
+        env:
+          SECTION: ${{ inputs.section }}
+        run: |
+          python3 - <<'PY'
+          import os,re,pathlib
+          root=pathlib.Path('.'); sec=os.environ['SECTION']
+          for p in sorted(root.rglob('*.html')):
+           if '.git' in p.parts: continue
+           if sec!='all' and p.parts[0]!=sec: continue
+           t=p.read_text(errors='ignore'); o=t
+           t=t.replace('class="nav-sub">\u2514 ','class="nav-sub">')
+           if str(p)=='events/fys/index.html':
+            t=re.sub(r'(<div class="subpage">.*?<p>[^<]{100,}?)(</p>)',lambda m: m.group(1).rsplit(' ',1)[0]+'\u2026'+m.group(2) if not m.group(1).rstrip().endswith(('.','\u2026')) else m.group(0),t,flags=re.S)
+           if str(p)=='home/index.html' and 'main img{max-width' not in t:
+            t=t.replace('</style>','main img{max-width:100%!important;height:auto!important}main *{max-width:100%}\n</style>',1)
+           if t!=o: p.write_text(t); print('FIXED',p)
+          files=sorted([p for p in root.rglob('*.html') if '.git' not in p.parts])
+          print('TOTAL_NOW',len(files))
+          for p in files:
+           t=p.read_text(errors='ignore')
+           print(f"FINAL d{len(p.parts)-1} {p} hero={'hero-photo' in t} nav={'local-nav' in t} row3={'class=\"nav-subsub\"' in t}")
+          PY
+          git config user.name "faireeh"
+          git config user.email "office@faireeh.org"
+          git add -A -- '*.html'
+          if git diff --cached --quiet; then echo "No changes"; else git commit -m "Fix depth-3 menu and responsive images ($SECTION)"; git push; fi
