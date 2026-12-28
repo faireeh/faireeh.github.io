@@ -64,7 +64,7 @@ jobs:
            if main:
             for para in main.find_all('p'):
              if para.find_parent(class_=['hero-photo','section-links']): continue
-             if len(txt(para))>40: summ=txt(para); break
+             if len(txt(para))>40 and (sec!='events' or 'DATE &' in txt(para)): summ=txt(para); break
            if len(summ)>220:
             cut=summ[:220]; summ=cut[:cut.rfind('. ')+1] if '. ' in cut else cut.rstrip()+'...'
            return title,summ
@@ -84,7 +84,7 @@ jobs:
            if main0:
             for para in main0.find_all(['p','li','td']):
              if para.find_parent(class_=['section-links','home-sections','card','cards','hero-photo','local-nav']): continue
-             if len(txt(para))>80 and not(para.find('a') and any(a.get('href','').rstrip('/').endswith(sub) for a in para.find_all('a') for sub in sublist)): baseline.append(txt(para))
+             if len(txt(para))>80 and not txt(para).startswith('DATE &') and not(para.find('a') and any(a.get('href','').rstrip('/').endswith(sub) for a in para.find_all('a') for sub in sublist)): baseline.append(txt(para))
            hi=hero(s); hero_src=hi.get('src') if hi else ''; hero_alt=hi.get('alt','') if hi else ''
            if hero_src and exists_local(p,hero_src)=='False':
             fname=pathlib.Path(hero_src).name; cand=list(pathlib.Path('assets').rglob(fname))
@@ -131,7 +131,7 @@ jobs:
              menu+=f'<a href="{html.escape(url)}"'+(' aria-current="page"' if iscur else '')+f'>{html.escape(t)}</a>'
             menu+='</div>'
            menu+='</div></nav>'
-           hero_title=name if landing else (labels.get(rel.split('/')[-1],h1) if rel else h1); exec("[e.decompose() for e in main.find_all('h2')[:1] if txt(e)==hero_title]")
+           hero_title=name if landing else (labels.get(rel.split('/')[-1],h1) if rel else h1); exec("[e.decompose() for e in main.find_all('h2')[:1] if txt(e)==hero_title]; [e.decompose() for e in main.find_all('p') if landing and txt(e).startswith('DATE &')]; [e.decompose() for e in main.find_all(['p','div']) if len(e.find_all('a'))>=2 and '/' in txt(e) and len(txt(e))<80]")
            lead=''
            if not landing and h1 and h1!=hero_title and h1 not in txt(main): lead+=f'<h2>{html.escape(h1)}</h2>'
            for ht in hero_texts:
