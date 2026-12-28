@@ -112,8 +112,7 @@ jobs:
             if t.startswith(('\u2190','Back to','Return to')) or t in ('Home',name):
              par=a.parent; a.decompose()
              if par and par.name=='p' and (not txt(par) or txt(par).startswith(('Back to','Return to'))): par.decompose()
-           for para in list(main.find_all('p')):              if txt(para) in ('Back to','Return to'): para.decompose()            for e in main.find_all(True):
-            if e.has_attr('style'): del e['style']
+           exec("[para.decompose() for para in list(main.find_all('p')) if txt(para) in ('Back to','Return to')]; [e.__delitem__('style') for e in main.find_all(True) if e.has_attr('style')]")
            for e in main.find_all('h1'): e.decompose()
            kids=[c for c in main.find_all(recursive=False) if getattr(c,'name',None)]
            if len(kids)==1 and kids[0].name in ('div','section') and len(kids[0].find_all(recursive=False))>2: kids[0].unwrap()
@@ -162,7 +161,12 @@ jobs:
              links=[a.get('href','') for a in c.select('a[href]')]
              if links and all(any(h.rstrip('/').endswith(sub) for sub in sublist) for h in links) and len(txt(c))<350: continue
              rest.append(str(c))
-            rest_html=''.join(rest); intro_html=''.join(str(c) for c in intro if not(c.name=='h2' and txt(c)==name))             if not any(c.name=='p' for c in intro):              rs=BeautifulSoup(rest_html,'html.parser'); fp=rs.find('p')              if fp and len(txt(fp))>40:               intro_html+=f'<p class="intro">{html.escape(txt(fp))}</p>'; fp.decompose(); rest_html=str(rs)             body=lead+intro_html+list_html+('<section class="works">'+rest_html+'</section>' if rest_html.strip() else '')
+            exec("rest_html=''.join(rest); intro_html=''.join(str(c) for c in intro if not(c.name=='h2' and txt(c)==name))
+if not any(c.name=='p' for c in intro):
+ rs=BeautifulSoup(rest_html,'html.parser'); fp=rs.find('p')
+ if fp and len(txt(fp))>40:
+  intro_html+='<p class=\"intro\">'+html.escape(txt(fp))+'</p>'; fp.decompose(); rest_html=str(rs)
+body=lead+intro_html+list_html+('<section class=\"works\">'+rest_html+'</section>' if rest_html.strip() else '')")
            else:
             if not landing: group_headings(main)
             body='<section class="works">'+lead+''.join(str(c) for c in main.children)+'</section>'
