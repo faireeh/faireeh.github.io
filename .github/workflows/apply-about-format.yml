@@ -1,0 +1,173 @@
+name: Apply About FAIREEH format
+on:
+  workflow_dispatch:
+    inputs:
+      mode: {description: inventory or apply, required: true, default: inventory}
+      section: {description: section folder, required: false, default: approach}
+permissions: {contents: write}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q beautifulsoup4
+      - name: Transform
+        env: {MODE: "${{ inputs.mode }}", SECTION: "${{ inputs.section }}"}
+        run: |
+          python3 - <<'PY'
+          import os,re,html,pathlib
+          from bs4 import BeautifulSoup
+          CFG={'approach':('Approach',['philosophy','mission','programs'],[]),'network':('Network',['people','organization'],[]),'publications':('Publications',['digital-library'],[('FAIREEH Press','https://press.faireeh.org/','Visit FAIREEH Press')]),'events':('Events',None,[]),'news':('News',[],[]),'membership':('Membership',[],[]),'donate':('Donate',[],[('Zeffy',None,'Donate via Zeffy')]),'contact':('Contact',[],[]),'research':('Research',['projects','open-knowledge-ecosystem'],[]),'training':('Training',['global-study-tours'],[])}
+          BTN={'philosophy':'Read the Philosophy','mission':'Read the Mission','programs':'Explore the Programs','people':'Meet the People','organization':'View the Organization','digital-library':'Enter the Digital Library','projects':'Explore the Projects','open-knowledge-ecosystem':'Explore the Ecosystem','global-study-tours':'Explore the Study Tours'}
+          def soup(p): return BeautifulSoup(pathlib.Path(p).read_text(errors='ignore'),'html.parser')
+          def txt(e): return ' '.join(e.get_text(' ',strip=True).split()) if e else ''
+          def pages(sec): return sorted(pathlib.Path(sec).rglob('index.html'))
+          def subs(sec):
+           name,order,ext=CFG[sec]; found=[d.name for d in pathlib.Path(sec).iterdir() if d.is_dir() and (d/'index.html').exists()]
+           if order is None:
+            s=soup(f'{sec}/index.html'); nav=[]
+            for a in s.select('a[href]'):
+             slug=a['href'].strip().rstrip('/').split('/')[-1]
+             if slug in found and slug not in nav and txt(a): nav.append(slug)
+            order=nav+[x for x in sorted(found) if x not in nav]
+           return [x for x in order if x in found]+[x for x in sorted(found) if x not in order]
+          def navlabels(sec):
+           labels={}
+           for p in pages(sec):
+            for a in soup(p).select('.section-links a, nav a'):
+             slug=a.get('href','').strip().rstrip('/').split('/')[-1]
+             if slug and txt(a) and slug not in labels and len(txt(a))<60: labels[slug]=txt(a)
+           return labels
+          def hero(s): return s.select_one('.hero img, header img, .page-hero img') or s.select_one('main img')
+          def exists_local(page,src):
+           if not src or src.startswith(('http','//','data:')): return 'external'
+           return str((pathlib.Path(page).parent/src.split('?')[0]).exists())
+          if os.environ['MODE']=='inventory':
+           about=soup('about-faireeh/index.html'); print('ABOUT NAV:',about.select_one('nav')); print('ABOUT STYLE:',about.find('style').get_text()[:3000])
+           for sec in CFG:
+            print('\n===',sec,'exists',pathlib.Path(sec).exists(),'subs',subs(sec) if pathlib.Path(sec).exists() else [],'labels',navlabels(sec) if pathlib.Path(sec).exists() else {})
+            if not pathlib.Path(sec).exists(): continue
+            for p in pages(sec):
+             s=soup(p); main=s.find('main'); hi=hero(s)
+             print('\n--',p,'|',txt(s.title),'| h1',[txt(x) for x in s.find_all('h1')])
+             print(' hero',hi.get('src') if hi else None,exists_local(p,hi.get('src')) if hi else '','heroP',[txt(x) for x in s.select('.hero p')])
+             if main:
+              print(' headings',[(x.name,txt(x)[:70]) for x in main.find_all(['h2','h3'])])
+              print(' children',[(c.name,c.get('class'),txt(c)[:100]) for c in main.find_all(recursive=False) if getattr(c,'name',None)])
+              print(' links',[(txt(a)[:45],a.get('href')) for a in main.select('a[href]')][:20])
+              print(' form',len(main.find_all('form')),'iframe',[i.get('src') for i in main.find_all('iframe')],'scripts',[x.get('src') for x in s.find_all('script') if x.get('src')])
+              print(' imgs',[(i.get('src'),exists_local(p,i.get('src'))) for i in main.find_all('img')])
+           raise SystemExit
+          sec=os.environ['SECTION']; name,order,ext=CFG[sec]; sublist=subs(sec); labels=navlabels(sec)
+          about=soup('about-faireeh/index.html'); basecss=about.find('style').get_text() if about.find('style') else ''
+          extra=".hero{position:relative;margin:0}.hero img{width:100%;height:auto;display:block}.hero-overlay{position:absolute;left:0;right:0;bottom:0;padding:4rem 6% 1.4rem;background:linear-gradient(transparent,rgba(4,25,45,.82));color:#fff}.hero-overlay h1{color:#fff;margin:0;font-size:clamp(2rem,6vw,3.6rem);line-height:1.1}.section-menu{padding:1rem 6% 0;max-width:980px;margin:0 auto}.menu-row{display:flex;flex-wrap:wrap;gap:.4rem 1.2rem;align-items:baseline}.menu-row.primary{font-size:1.35rem;font-weight:700}.menu-row.sub{margin:.45rem 0 0 1.2rem;padding-left:1rem;border-left:2px solid #cfe3e6;font-size:1.05rem}.section-menu a{color:#0b2c4a;text-decoration:none}.section-menu a[aria-current]{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:3px;text-decoration-color:#159aa5}main img{max-width:100%;height:auto}iframe{max-width:100%;border:0}table{border-collapse:collapse;max-width:100%}td,th{padding:.4rem .6rem;text-align:left;vertical-align:top}.landing-list{list-style:none;padding:0}.landing-item{padding:1.2rem 0;border-top:2px solid #159aa5}.btn{display:inline-block;background:#0b2c4a;color:#fff!important;padding:.65rem 1.2rem;border-radius:6px;text-decoration:none;font-weight:700}input,textarea,select{max-width:100%;padding:.6rem;font:inherit}button{font:inherit;padding:.6rem 1.1rem}footer{padding:2rem 6%;max-width:980px;margin:0 auto;color:#445}"
+          def detail_info(slug):
+           s=soup(pathlib.Path(sec)/slug/'index.html'); main=s.find('main'); title=labels.get(slug) or (txt(s.find('h1')) if s.find('h1') else slug); summ=''
+           if main:
+            for para in main.find_all('p'):
+             if len(txt(para))>40: summ=txt(para); break
+           if len(summ)>220:
+            cut=summ[:220]; summ=cut[:cut.rfind('. ')+1] if '. ' in cut else cut.rstrip()+'...'
+           return title,summ
+          def group_headings(main):
+           def demote(e): e.replace_with(BeautifulSoup(f'<p class="lead-in"><strong>{html.escape(txt(e))}</strong></p>','html.parser').p)
+           h2=main.find_all('h2'); h3=main.find_all('h3')
+           if len(h2)>3:
+            for e in h2[3:]: demote(e)
+            for e in list(main.find_all('h3')): demote(e)
+           elif h2 and len(h2)+len(h3)>3:
+            for e in h3: demote(e)
+           elif len(h3)>3:
+            for e in h3[3:]: demote(e)
+          for p in pages(sec):
+           s=soup(p); parts=list(p.parts[:-1]); depth=len(parts); landing=depth==1; slug=parts[1] if depth>1 else None; main0=s.find('main')
+           baseline=[]
+           if main0:
+            for para in main0.find_all(['p','li','td']):
+             if para.find_parent(class_=['section-links','home-sections','card','cards']): continue
+             if len(txt(para))>80: baseline.append(txt(para))
+           hi=hero(s); hero_src=hi.get('src') if hi else ''; hero_alt=hi.get('alt','') if hi else ''
+           hero_texts=[txt(x) for x in s.select('.hero p') if txt(x)]
+           h1=txt(s.find('h1')) or name; title_tag=txt(s.title) or f'FAIREEH - {h1}'
+           meta=s.find('meta',attrs={'name':'description'}); meta_desc=meta.get('content','') if meta else ''
+           footer=txt(s.find('footer')); main=main0
+           if main is None: main=BeautifulSoup('<main></main>','html.parser').main
+           for sel in ['.section-links','nav','.hero','style']:
+            for e in main.select(sel): e.decompose()
+           for a in list(main.find_all('a')):
+            t=txt(a)
+            if t.startswith(('\u2190','Back to','Return to')) or t in ('Home',name):
+             par=a.parent; a.decompose()
+             if par and par.name=='p' and not txt(par): par.decompose()
+           for e in main.find_all(True):
+            if e.has_attr('style'): del e['style']
+           for e in main.find_all('h1'): e.decompose()
+           kids=[c for c in main.find_all(recursive=False) if getattr(c,'name',None)]
+           if len(kids)==1 and kids[0].name in ('div','section') and len(kids[0].find_all(recursive=False))>2: kids[0].unwrap()
+           prefix='../'*depth; sec_prefix='../'*(depth-1) if depth>1 else './'
+           ext_items=[]
+           for label,url,btn in ext:
+            if url is None:
+             for a in soup(f'{sec}/index.html').select('a[href]'):
+              if label.lower() in a['href'].lower(): url=a['href']; break
+            ext_items.append((label,url,btn))
+           items=[]
+           for sl in sublist:
+            t,summ=detail_info(sl); items.append((t,sec_prefix+sl+'/',BTN.get(sl,'View the Event' if sec=='events' else 'Read More'),summ,sl))
+           for label,url,btn in ext_items:
+            if url: items.append((label,url,btn,'',None))
+           cur=' aria-current="page"' if landing else ''
+           menu=f'<nav class="section-menu" aria-label="{html.escape(name)}"><div class="menu-row primary"><a href="{prefix}">Home</a><span aria-hidden="true">|</span><a href="{sec_prefix}"{cur}>{html.escape(name)}</a></div>'
+           if items:
+            menu+='<div class="menu-row sub"><span aria-hidden="true">\u2514</span>'
+            for t,url,btn,summ,sl in items:
+             menu+=f'<a href="{html.escape(url)}"'+(' aria-current="page"' if sl and slug==sl else '')+f'>{html.escape(t)}</a>'
+            menu+='</div>'
+           menu+='</nav>'
+           hero_title=name if landing else (labels.get(slug,h1) if slug else h1)
+           lead=''
+           if not landing and h1 and h1!=hero_title and h1 not in txt(main): lead+=f'<h2>{html.escape(h1)}</h2>'
+           for ht in hero_texts:
+            if ht not in txt(main) and ht!=h1: lead+=f'<p class="lead">{html.escape(ht)}</p>'
+           if landing and items:
+            children=[c for c in main.find_all(recursive=False) if getattr(c,'name',None)]; intro=[]; rest_start=len(children)
+            for i,c in enumerate(children):
+             cls=' '.join(c.get('class',[])); links=[a.get('href','') for a in c.select('a[href]')]
+             hit=any(any(h.rstrip('/').endswith('/'+sl) or h.rstrip('/')==sl for sl in sublist) for h in links) or any(u and u in links for _,u,_ in ext_items)
+             if c.name=='hr' or 'home-sections' in cls or 'card' in cls or hit: rest_start=i; break
+             intro.append(c)
+             if len(intro)>=4: rest_start=i+1; break
+            list_html='<ul class="landing-list">'
+            for t,url,btn,summ,sl in items:
+             if not summ:
+              for para in main.find_all('p'):
+               if t.split()[0].lower() in txt(para).lower() and len(txt(para))>40: summ=txt(para); break
+              if len(summ)>220: summ=summ[:220].rsplit(' ',1)[0]+'...'
+             list_html+=f'<li class="landing-item"><h2>{html.escape(t)}</h2>'+(f'<p>{html.escape(summ)}</p>' if summ else '')+f'<p><a class="btn" href="{html.escape(url)}">{html.escape(btn)}</a></p></li>'
+            list_html+='</ul>'; rest=[]
+            for c in children[rest_start:]:
+             cls=' '.join(c.get('class',[]))
+             if c.name=='hr' and not rest: continue
+             if 'home-sections' in cls or cls in ('card','cards'): continue
+             links=[a.get('href','') for a in c.select('a[href]')]
+             if links and all(any(h.rstrip('/').endswith('/'+sl) or h.rstrip('/')==sl for sl in sublist) for h in links) and len(txt(c))<350: continue
+             rest.append(str(c))
+            body=lead+''.join(str(c) for c in intro)+list_html+''.join(rest)
+           else:
+            if not landing: group_headings(main)
+            body=lead+''.join(str(c) for c in main.children)
+           hero_html=f'<header class="hero"><img src="{html.escape(hero_src)}" alt="{html.escape(hero_alt)}"><div class="hero-overlay"><h1>{html.escape(hero_title)}</h1></div></header>' if hero_src else f'<header class="hero"><div class="hero-overlay" style="position:static;background:#0b2c4a"><h1>{html.escape(hero_title)}</h1></div></header>'
+           foot=html.escape(footer) if footer else '&copy; 2026 FAIREEH. All rights reserved.'
+           out='<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>'+html.escape(title_tag)+'</title>\n<meta name="description" content="'+html.escape(meta_desc)+'">\n<style>'+basecss+'\n'+extra+'</style>\n</head>\n<body>\n'+hero_html+'\n'+menu+'\n<main>\n'+body+'\n</main>\n<footer><p>'+foot+'</p></footer>\n</body>\n</html>\n'
+           newtxt=txt(BeautifulSoup(out,'html.parser')); missing=[b for b in baseline if b not in newtxt]
+           print(p,'hero',hero_src,exists_local(p,hero_src),'missing',len(missing))
+           for m in missing: print(' MISSING',m[:200])
+           if missing: raise SystemExit(f'Preservation failed {p}')
+           p.write_text(out)
+          print('DONE',sec,sublist,labels)
+          PY
+      - name: Commit section
+        if: inputs.mode == 'apply'
+        run: |
+          git config user.name faireeh; git config user.email office@faireeh.org; git add ${{ inputs.section }}
+          if git diff --cached --quiet; then echo No changes; else git commit -m "Apply About FAIREEH format to ${{ inputs.section }} section" && git push; fi
