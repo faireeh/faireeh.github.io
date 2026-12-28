@@ -1,0 +1,83 @@
+name: Fix About FAIREEH section
+on:
+  push:
+    paths: ['.github/workflows/fix-about.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Restore original photos and text
+        run: |
+          python3 - <<'PY'
+          import re, urllib.request, pathlib, html, subprocess
+          UA={'User-Agent':'Mozilla/5.0'}
+          def fetch(u):
+              return urllib.request.urlopen(urllib.request.Request(u,headers=UA),timeout=60).read()
+          def og(page):
+              s=fetch(page).decode('utf-8','ignore')
+              m=re.search(r'property="og:image"[^>]*content="([^"]+)"',s) or re.search(r'content="([^"]+)"[^>]*property="og:image"',s)
+              urls=re.findall(r'https://lh3\.googleusercontent\.com/[^"\'\\ )]+',s)
+              return (html.unescape(m.group(1)) if m else None), [html.unescape(u) for u in urls]
+          purpose_img='../../assets/purpose-header.jpg'
+          ao,_=og('https://www.faireeh.org/about-faireeh')
+          vo,_=og('https://www.faireeh.org/about-faireeh/vision')
+          po,purls=og('https://www.faireeh.org/about-faireeh/purpose')
+          print('og about',ao); print('og vision',vo); print('og purpose',po); print('purpose urls',len(purls))
+          cand=([po] if po else [])+purls
+          best=None
+          for u in dict.fromkeys(cand):
+              try:
+                  d=fetch(u); print(u,len(d),d[:4])
+                  if len(d)>20000:
+                      best=(u,d); break
+              except Exception as e:
+                  print('fetch fail',u,e)
+          assert best, 'no purpose header image downloaded'
+          d=best[1]; ext='webp' if d[:4]==b'RIFF' else ('png' if d[:4]==b'\x89PNG' else 'jpg')
+          pathlib.Path(f'assets/purpose-header.{ext}').write_bytes(d)
+          purpose_img=f'../../assets/purpose-header.{ext}'
+          print('saved',purpose_img,len(d))
+          # Recover content strings from previous workflow version in git history
+          log=subprocess.check_output(['git','log','--all','--format=%H','--','.github/workflows/fix-about.yml'],text=True).splitlines()
+          src=None
+          for sha in log:
+              try:
+                  t=subprocess.check_output(['git','show',f'{sha}:.github/workflows/fix-about.yml'],text=True)
+                  if "about='''" in t:
+                      src=t; break
+              except Exception:
+                  pass
+          assert src, 'previous workflow not found'
+          ns={}
+          for name in ['about','vision','purpose']:
+              m=re.search(name+r"='''(.*?)'''",src,re.S); assert m,name; ns[name]=m.group(1)
+          CSS='.hero-photo{position:relative;margin:0 0 8px;border-radius:14px;overflow:hidden;background:#123}.hero-photo img{width:100%;height:auto;display:block}.hero-photo figcaption{position:absolute;left:0;right:0;bottom:0;padding:56px 28px 22px;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.72))}.hero-photo h1{color:#fff;margin:0;font-size:clamp(30px,6vw,52px);line-height:1.1}.model{margin:18px 0}.model img{width:100%;height:auto;display:block;border-radius:12px}.model figcaption{color:#52606d;margin-top:10px}'
+          def hero(src,alt,title):
+              return f'<figure class="hero-photo"><img src="{src}" alt="{alt}"><figcaption><h1>{title}</h1></figcaption></figure>'
+          def rewrite(path,hero_html,content):
+              p=pathlib.Path(path); s=p.read_text()
+              if '.hero-photo{' not in s:
+                  s=s.replace('</style>',CSS+'</style>',1)
+              s2,n=re.subn(r'<header class="hero">.*?</header>',hero_html,s,count=1,flags=re.S)
+              print(path,'hero replaced',n); assert n==1; s=s2
+              s2,n=re.subn(r'(<main[^>]*>).*?(</main>)',lambda m:m.group(1)+content+m.group(2),s,count=1,flags=re.S)
+              print(path,'main replaced',n); assert n==1; s=s2
+              p.write_text(s)
+          rewrite('about-faireeh/index.html',hero('../assets/85e10c09bd8f1a55.jpg','War-damaged street and buildings','About FAIREEH'),ns['about'])
+          rewrite('about-faireeh/vision/index.html',hero('../../assets/ba95dff73a127414.jpg','Silhouette of a person beneath a starry sky','Vision'),ns['vision'])
+          rewrite('about-faireeh/purpose/index.html',hero(purpose_img,'Stone arch bridge over a river gorge','Purpose'),ns['purpose'])
+          PY
+      - name: Commit restored pages
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add about-faireeh assets/purpose-header.*
+          git rm -q .github/workflows/fix-about.yml || true
+          git commit -m 'Restore original About FAIREEH photos and text'
+          git push
