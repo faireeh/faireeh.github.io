@@ -1,0 +1,84 @@
+name: Local nav and hero title overlay
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/local-nav-hero.yml'
+permissions:
+  contents: write
+jobs:
+  transform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Transform subpages
+        run: |
+          python3 - <<'PY'
+          import re, html
+          from pathlib import Path
+          root = Path('.')
+          files = sorted(p for p in root.rglob('index.html') if len(p.parts) > 1)
+          def page_title(s):
+              m = re.search(r'<title>(.*?)</title>', s, re.S|re.I)
+              t = html.unescape(re.sub(r'<[^>]+>','',m.group(1))).strip() if m else ''
+              t = re.sub(r'^FAIREEH\s*[-\u2013\u2014:]\s*','',t).strip()
+              return t
+          sections = {}
+          for p in files:
+              if len(p.parts) == 2:
+                  s = p.read_text(encoding='utf-8')
+                  sec = p.parts[0]
+                  label = page_title(s) or sec.replace('-',' ').title()
+                  subs = []
+                  m = re.search(r'<div class="section">(.*?)</div>', s, re.S)
+                  if m:
+                      for href, text in re.findall(r'<a[^>]+href="([^"]+)"[^>]*>(.*?)</a>', m.group(1), re.S):
+                          text = html.unescape(re.sub(r'<[^>]+>','',text)).strip()
+                          url = href if (href.startswith('http') or href.startswith('/')) else '/' + sec + '/' + href.lstrip('./')
+                          if text and (url, text) not in subs:
+                              subs.append((url, text))
+                  sections[sec] = (label, subs)
+          print('SECTIONS', sections)
+          css = ('.hero-photo{position:relative;margin:0 0 28px;border-radius:14px;overflow:hidden;background:#0b2335;box-shadow:0 10px 28px rgba(11,35,53,.16)}'
+                 '.hero-photo img{display:block;width:100%;height:auto;max-height:560px;object-fit:cover;margin:0;border-radius:0}'
+                 '.hero-overlay{position:absolute;left:0;right:0;bottom:0;padding:64px 30px 26px;color:#fff;background:linear-gradient(to top,rgba(4,24,38,.90) 0%,rgba(4,24,38,.64) 55%,rgba(4,24,38,0) 100%);text-shadow:0 2px 10px rgba(0,0,0,.55)}'
+                 '.hero-title{margin:0;color:#eef7f7;font-size:clamp(1.9rem,5vw,3.2rem);line-height:1.08;font-weight:800}'
+                 '@media(max-width:640px){.hero-overlay{padding:44px 20px 18px}}')
+          updated, nohero = [], []
+          for p in files:
+              sec = p.parts[0]
+              if sec not in sections or sec == 'home':
+                  continue
+              label, subs = sections[sec]
+              s = orig = p.read_text(encoding='utf-8')
+              links = ''.join(f'<a href="{html.escape(u,quote=True)}">{html.escape(t)}</a>' for u,t in subs)
+              nav = f'<nav class="nav" aria-label="Main"><a href="/">Home</a><a href="/{sec}/">{html.escape(label)}</a>{links}</nav>'
+              s, n = re.subn(r'<nav[^>]*class="nav"[^>]*>.*?</nav>', nav, s, count=1, flags=re.S)
+              title = page_title(s) or label
+              if 'class="hero-overlay"' not in s:
+                  m = re.search(r'<img[^>]*class="hero"[^>]*>', s)
+                  if not m:
+                      nohero.append(str(p))
+                  else:
+                      img = m.group(0)
+                      after = s[m.end():]
+                      hm = re.search(r'<h[12][^>]*>([^<]+)</h[12]>', after[:400])
+                      if hm and hm.group(1).strip() in (title, 'FAIREEH'):
+                          after = after[:hm.start()] + after[hm.end():]
+                      s = s[:m.start()] + after
+                      wrap = f'<figure class="hero-photo">{img}<figcaption class="hero-overlay"><h1 class="hero-title">{html.escape(title)}</h1></figcaption></figure>'
+                      s, n2 = re.subn(r'(<main[^>]*>)', r'\1' + wrap, s, count=1)
+                      if '.hero-photo{' not in s:
+                          s = s.replace('</style>', css + '</style>', 1)
+              if s != orig:
+                  p.write_text(s, encoding='utf-8')
+                  updated.append(str(p))
+          print('UPDATED', updated)
+          print('NO_HERO_PHOTO', nohero)
+          PY
+      - name: Commit
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          if git diff --cached --quiet; then echo 'No changes'; else git commit -m 'Apply hero title overlays and section-local navigation'; git push; fi
