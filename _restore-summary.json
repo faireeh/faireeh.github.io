@@ -188,7 +188,29 @@
    "images": 1,
    "links": [
     "../../publications/",
-    "https://www.faireeh.org/publications/digital-library/journal"
+    "../../publications/digital-library/journal/"
+   ]
+  },
+  {
+   "path": "/publications/digital-library/journal",
+   "file": "publications/digital-library/journal/index.html",
+   "title": "FAIREEH - Journal",
+   "textlen": 1552,
+   "images": 1,
+   "links": [
+    "../../../publications/digital-library/",
+    "https://drive.google.com/file/d/1rKE5_F-7iDgZ-qEne8XxPRqHKIDt_H9C/view?usp=drive_link",
+    "https://drive.google.com/file/d/1VnZuoDYhs1c59TYxKzc2yYiRclZWQ8cr/view?usp=drive_link",
+    "https://drive.google.com/file/d/1H9d0x14HnCSg7GPholk1Tq6cCtqGZX_b/view?usp=drive_link",
+    "https://drive.google.com/file/d/1v3bQ0Sq4jorDlPfj3bvBmSlHAa87uPbX/view?usp=drive_link",
+    "https://drive.google.com/file/d/1QZstw_vSs8tF5EyMdhFvwaInlxX6BXks/view?usp=drive_link",
+    "https://drive.google.com/file/d/1NYZ8q1te8Hd_YgvDPKWrJ4T14EEnRFSx/view?usp=drive_link",
+    "https://drive.google.com/file/d/1oT34jv8NYxlg8Q2y5kGhJIRvFcYs2Z9M/view?usp=drive_link",
+    "https://drive.google.com/file/d/1MXH3RUQepRKAvxhLjt5cSsGJGgJmy8Ni/view?usp=drive_link",
+    "https://drive.google.com/file/d/1E4J_GJk7wk11SUhGRx0UujNSLJaxaKqR/view?usp=drive_link",
+    "https://drive.google.com/file/d/10xO8cZxzDD384sK5TTKoisDlrrwM1gTA/view?usp=drive_link",
+    "https://drive.google.com/file/d/1gpcIzuEkrf4thJC_M4iJCZp0w0N7YWrt/view?usp=drive_link",
+    "https://drive.google.com/file/d/16tlTNBfNUZ6s98JxbMHs6kOouYt_tXj2/view?usp=drive_link"
    ]
   },
   {
@@ -198,10 +220,34 @@
    "textlen": 566,
    "images": 1,
    "links": [
-    "https://www.faireeh.org/events/fys/1st-data-convergence-and-applications",
-    "https://www.faireeh.org/events/fys/global-study-abroad-pairing-day",
-    "https://www.faireeh.org/events/fys/global-academic-research-exchange-day"
+    "../events/fys/1st-data-convergence-and-applications/",
+    "../events/fys/global-study-abroad-pairing-day/",
+    "../events/fys/global-academic-research-exchange-day/"
    ]
+  },
+  {
+   "path": "/events/fys/1st-data-convergence-and-applications",
+   "file": "events/fys/1st-data-convergence-and-applications/index.html",
+   "title": "FAIREEH - 1st Data Convergence and Applications",
+   "textlen": 76,
+   "images": 4,
+   "links": []
+  },
+  {
+   "path": "/events/fys/global-study-abroad-pairing-day",
+   "file": "events/fys/global-study-abroad-pairing-day/index.html",
+   "title": "FAIREEH - Global Study Abroad Pairing Day",
+   "textlen": 80,
+   "images": 3,
+   "links": []
+  },
+  {
+   "path": "/events/fys/global-academic-research-exchange-day",
+   "file": "events/fys/global-academic-research-exchange-day/index.html",
+   "title": "FAIREEH - Global Academic Research Exchange Day",
+   "textlen": 113,
+   "images": 3,
+   "links": []
   },
   {
    "path": "/news",
@@ -237,6 +283,14 @@
    ]
   },
   {
+   "path": "/donate/zeffy",
+   "file": "donate/zeffy/index.html",
+   "title": "FAIREEH - Zeffy",
+   "textlen": 516,
+   "images": 3,
+   "links": []
+  },
+  {
    "path": "/contact",
    "file": "contact/index.html",
    "title": "FAIREEH - Contact",
@@ -257,17 +311,9 @@
    "images": 1,
    "links": [
     "../research/projects/",
-    "https://www.faireeh.org/research/open-knowledge-ecosystem",
+    "../research/open-knowledge-ecosystem/",
     "../home/"
    ]
-  },
-  {
-   "path": "/donate/zeffy",
-   "file": "donate/zeffy/index.html",
-   "title": "FAIREEH - Zeffy",
-   "textlen": 516,
-   "images": 3,
-   "links": []
   },
   {
    "path": "/research/projects",
@@ -278,19 +324,23 @@
    "links": [
     "../../research/"
    ]
+  },
+  {
+   "path": "/research/open-knowledge-ecosystem",
+   "file": "research/open-knowledge-ecosystem/index.html",
+   "title": "FAIREEH - Open Knowledge Ecosystem",
+   "textlen": 1062,
+   "images": 1,
+   "links": [
+    "../../research/"
+   ]
   }
  ],
- "page_count": 22,
- "unique_images": 43,
- "image_placements": 59,
- "removed_html": [
-  "publications/digital-library/journal/index.html",
-  "research/open-knowledge-ecosystem/index.html",
-  "events/fys/global-academic-research-exchange-day/index.html",
-  "events/fys/1st-data-convergence-and-applications/index.html",
-  "events/fys/global-study-abroad-pairing-day/index.html"
- ],
- "removed_assets_count": 56,
+ "page_count": 27,
+ "unique_images": 53,
+ "image_placements": 71,
+ "removed_html": [],
+ "removed_assets_count": 43,
  "image_failures": [],
  "skipped": [],
  "external_links": [
@@ -305,6 +355,18 @@
   "http://press.faireeh.org",
   "http://www.kingpc.or.kr/",
   "https://buy.stripe.com/5kQcN439VdzPdzIbFG8Ra00",
+  "https://drive.google.com/file/d/10xO8cZxzDD384sK5TTKoisDlrrwM1gTA/view?usp=drive_link",
+  "https://drive.google.com/file/d/16tlTNBfNUZ6s98JxbMHs6kOouYt_tXj2/view?usp=drive_link",
+  "https://drive.google.com/file/d/1E4J_GJk7wk11SUhGRx0UujNSLJaxaKqR/view?usp=drive_link",
+  "https://drive.google.com/file/d/1H9d0x14HnCSg7GPholk1Tq6cCtqGZX_b/view?usp=drive_link",
+  "https://drive.google.com/file/d/1MXH3RUQepRKAvxhLjt5cSsGJGgJmy8Ni/view?usp=drive_link",
+  "https://drive.google.com/file/d/1NYZ8q1te8Hd_YgvDPKWrJ4T14EEnRFSx/view?usp=drive_link",
+  "https://drive.google.com/file/d/1QZstw_vSs8tF5EyMdhFvwaInlxX6BXks/view?usp=drive_link",
+  "https://drive.google.com/file/d/1VnZuoDYhs1c59TYxKzc2yYiRclZWQ8cr/view?usp=drive_link",
+  "https://drive.google.com/file/d/1gpcIzuEkrf4thJC_M4iJCZp0w0N7YWrt/view?usp=drive_link",
+  "https://drive.google.com/file/d/1oT34jv8NYxlg8Q2y5kGhJIRvFcYs2Z9M/view?usp=drive_link",
+  "https://drive.google.com/file/d/1rKE5_F-7iDgZ-qEne8XxPRqHKIDt_H9C/view?usp=drive_link",
+  "https://drive.google.com/file/d/1v3bQ0Sq4jorDlPfj3bvBmSlHAa87uPbX/view?usp=drive_link",
   "https://imlab3797.github.io/",
   "https://press.faireeh.org",
   "https://sites.google.com/faireeh.org/registration/home",
