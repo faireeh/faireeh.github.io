@@ -1,0 +1,80 @@
+name: Fix About FAIREEH section
+on:
+  push:
+    paths: ['.github/workflows/fix-about.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore original photos and text
+        run: |
+          python3 - <<'PY'
+          import re, hashlib, urllib.request, pathlib, html
+          UA={'User-Agent':'Mozilla/5.0'}
+          def fetch(u):
+              return urllib.request.urlopen(urllib.request.Request(u,headers=UA),timeout=60).read()
+          def og(page):
+              s=fetch(page).decode('utf-8','ignore')
+              m=re.search(r'property="og:image"[^>]*content="([^"]+)"',s) or re.search(r'content="([^"]+)"[^>]*property="og:image"',s)
+              urls=re.findall(r'https://lh3\.googleusercontent\.com/[^"\'\\ )]+',s)
+              return (html.unescape(m.group(1)) if m else None), [html.unescape(u) for u in urls]
+          # Identify Purpose header (stone arch bridge) from original page; verify og:image mechanism against known About/Vision assets
+          purpose_img='../../assets/purpose-header.jpg'
+          try:
+              ao,_=og('https://www.faireeh.org/about-faireeh')
+              vo,_=og('https://www.faireeh.org/about-faireeh/vision')
+              po,purls=og('https://www.faireeh.org/about-faireeh/purpose')
+              print('og about',ao); print('og vision',vo); print('og purpose',po); print('purpose urls',len(purls))
+              cand=[]
+              if po: cand.append(po)
+              cand += purls
+              best=None
+              for u in dict.fromkeys(cand):
+                  try:
+                      d=fetch(u)
+                      print(u,len(d),d[:4])
+                      if len(d)>20000 and (best is None or len(d)>len(best[1])):
+                          best=(u,d)
+                      if u==po and len(d)>20000:
+                          best=(u,d); break
+                  except Exception as e:
+                      print('fetch fail',u,e)
+              if best:
+                  d=best[1]
+                  ext='jpg'
+                  if d[:4]==b'RIFF': ext='webp'
+                  elif d[:8]==b'\x89PNG\r\n\x1a\n': ext='png'
+                  pathlib.Path(f'assets/purpose-header.{ext}').write_bytes(d)
+                  purpose_img=f'../../assets/purpose-header.{ext}'
+                  print('saved purpose header',purpose_img,len(d))
+          except Exception as e:
+              print('purpose image error',e)
+          CSS='.hero-photo{position:relative;margin:0 0 8px;border-radius:14px;overflow:hidden;background:#123}.hero-photo img{width:100%;height:auto;display:block}.hero-photo figcaption{position:absolute;left:0;right:0;bottom:0;padding:56px 28px 22px;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.72))}.hero-photo h1{color:#fff;margin:0;font-size:clamp(30px,6vw,52px);line-height:1.1}.model{margin:18px 0}.model img{width:100%;height:auto;display:block;border-radius:12px}.model figcaption{color:#52606d;margin-top:10px}'
+          def hero(src,alt,title):
+              return f'<figure class="hero-photo"><img src="{src}" alt="{alt}"><figcaption><h1>{title}</h1></figcaption></figure>'
+          def rewrite(path,hero_html,content):
+              p=pathlib.Path(path); s=p.read_text()
+              if '.hero-photo{' not in s:
+                  s=s.replace('</style>',CSS+'</style>',1)
+              s=re.sub(r'<div class="hero">.*?</div>',hero_html,s,count=1,flags=re.S)
+              s=re.sub(r'(<nav class="local-nav">.*?</nav>).*?(</main>)',r'\1'+content+r'\2',s,count=1,flags=re.S)
+              p.write_text(s); print('rewrote',path)
+          about='''<p>FAIREEH is a global initiative committed to expanding access to education, healthcare, and opportunity in an era increasingly shaped by artificial intelligence.</p><div class="subpages"><a class="subpage" href="vision/"><h2>Vision</h2><p>FAIREEH envisions a world in which the benefits of artificial intelligence are broadly shared, and in which all people have equitable access to the knowledge, technologies, and opportunities needed to live healthy, informed, and empowered lives.</p></a><a class="subpage" href="purpose/"><h2>Purpose</h2><p>The purpose of FAIREEH is to advance AI rights, equity, and responsible innovation in education and healthcare, ensuring that artificial intelligence serves humanity and expands opportunity for all.</p></a></div><section class="section"><h2>How FAIREEH Works</h2><p>FAIREEH works through research and development, public education and outreach, partnership building, and policy engagement to create an ecosystem in which AI is developed and deployed in ways that are fair, inclusive, and beneficial to society. This work is part of FAIREEH’s broader mission to ensure that AI advances human rights, equity, and opportunity for all.</p><figure class="model"><img src="../assets/ee9b54a132568102.png" alt="FAIREEH integrated model diagram"><figcaption>An integrated model connecting research, education, policy, and partnerships to advance equitable AI.</figcaption></figure></section>'''
+          vision='''<section class="section"><h2>FAIREEH Vision</h2><p>FAIREEH envisions a world in which the benefits of artificial intelligence are broadly shared, and in which all people have equitable access to the knowledge, technologies, and opportunities needed to live healthy, informed, and empowered lives.</p></section><section class="section"><h2>The Challenge</h2><p>Artificial intelligence is transforming education, healthcare, work, and governance at extraordinary speed. Yet access to its benefits remains profoundly unequal.</p><p>Billions of people lack reliable access to quality education, modern healthcare, and the digital infrastructure required to participate in the AI era. At the same time, AI systems are increasingly shaping decisions that affect rights, opportunities, and well-being, often without sufficient transparency, accountability, or public participation.</p><p>Without deliberate action, AI risks widening existing inequalities between countries, communities, and generations.</p></section><section class="section"><h2>Our Approach</h2><p>FAIREEH’s approach is grounded in the principles of AI rights, equity, and responsible innovation.</p><p>We bring together research, education, partnerships, and policy engagement to help ensure that AI is developed and deployed in ways that are fair, inclusive, and beneficial to society.</p><p>Our work focuses on expanding access to AI-enabled education and healthcare, strengthening public understanding of AI, and supporting governance frameworks that protect human rights and promote shared prosperity.</p></section><section class="section"><h2>The FAIREEH Platform</h2><p>The FAIREEH Platform is envisioned as an open, collaborative ecosystem connecting learners, educators, healthcare providers, researchers, policymakers, and innovators.</p><p>Through the Platform, FAIREEH aims to support:</p><ul><li>Accessible, high-quality online education</li><li>AI-enabled healthcare knowledge and services</li><li>Open research and data resources</li><li>Tools for evaluating fairness, safety, and impact</li><li>Global partnerships for responsible AI innovation</li></ul></section><section class="section"><h2>Operating Model</h2><p>FAIREEH operates as a global, mission-driven initiative that convenes partners across sectors and regions.</p><p>Our operating model emphasizes:</p><ul><li>→ Data collection and research to inform policy and practice</li><li>→ Education and outreach to build AI literacy and capacity</li><li>→ Partnerships with universities, healthcare institutions, governments, and civil society</li><li>→ Pilot programs that demonstrate equitable AI solutions in real-world settings</li></ul></section><section class="section"><h2>Normative Position</h2><p>FAIREEH holds that access to the benefits of artificial intelligence is a matter of rights and equity, not merely markets and technology.</p><p>AI systems should respect human dignity, privacy, and autonomy; be transparent and accountable; and be governed with meaningful participation by the people and communities they affect.</p></section><section class="section"><h2>The Role of FAIREEH</h2><p>FAIREEH serves as a catalyst, convener, and advocate for equitable AI.</p><p>We work to connect ideas, institutions, and communities; to amplify voices that are too often excluded from decisions about technology; and to advance policies and practices that ensure AI serves humanity as a whole.</p></section><section class="section"><h2>Vision Statement</h2><p>A world in which artificial intelligence expands human potential, advances equity, and improves lives for all.</p></section>'''
+          purpose='''<section class="section"><h2>FAIREEH Purpose</h2><p>FAIREEH exists to advance AI Rights, Equity, and Responsible Innovation in Education and Healthcare.</p></section><section class="section"><h2>Why FAIREEH Exists</h2><p>FAIREEH was founded on the conviction that artificial intelligence should serve humanity as a whole.</p><p>As AI reshapes education, healthcare, and economic opportunity, FAIREEH works to ensure that its benefits are shared equitably and that its risks are governed responsibly.</p></section><section class="section"><h2>Our Core Purpose</h2><p>FAIREEH’s core purpose is to expand equitable access to education, healthcare, and opportunity in the age of AI.</p><p>We pursue this purpose through:</p><ul><li>Research and development</li><li>Public education and outreach</li><li>Partnership building</li><li>Policy engagement</li></ul></section><section class="section"><h2>What We Mean by AI Rights</h2><p>By AI Rights, FAIREEH means the rights of people and communities in relation to artificial intelligence, including:</p><ul><li>The right to benefit from AI-enabled education and healthcare</li><li>The right to understand and question AI systems that affect their lives</li><li>The right to privacy, dignity, and non-discrimination</li><li>The right to participate in decisions about how AI is developed and governed</li></ul></section><section class="section"><h2>Equity in Education and Healthcare</h2><p>Education and healthcare are foundational to human flourishing, yet access to both remains deeply unequal.</p><p>FAIREEH focuses on these domains because AI has the potential to dramatically expand access to learning and care, if it is developed and deployed with equity as a central goal.</p></section><section class="section"><h2>Responsible Innovation</h2><p>FAIREEH supports innovation that is transparent, accountable, safe, and aligned with human rights.</p><p>We encourage the development of AI systems that can be evaluated for fairness and impact, and governance frameworks that keep people at the center of technological change.</p></section><section class="section"><h2>Long-Term Commitment</h2><p>FAIREEH is committed for the long term.</p><p>Our planning horizons include:</p><ul><li>→ 10–20 years: Building foundational programs, partnerships, and public understanding</li><li>→ 20–50 years: Scaling equitable AI education and healthcare globally</li><li>→ Beyond 50 years: Sustaining institutions and norms that keep AI aligned with human rights and equity</li></ul><p>We are equally committed to financial sustainability at every scale, from $2–10 grassroots contributions to $100–300 institutional support and beyond.</p></section><section class="section"><h2>AI Data and Compute</h2><p>FAIREEH recognizes that data and compute are essential resources for AI innovation.</p><p>We advocate for fair access to these resources, responsible data stewardship, and investment in shared infrastructure that enables researchers, educators, and healthcare providers worldwide to participate in the AI era.</p></section><section class="section"><h2>Our Commitment</h2><p>FAIREEH’s purpose is clear: to help ensure that artificial intelligence advances human rights, equity, and opportunity for all.</p></section>'''
+          rewrite('about-faireeh/index.html',hero('../assets/85e10c09bd8f1a55.jpg','War-damaged street and buildings','About FAIREEH'),about)
+          rewrite('about-faireeh/vision/index.html',hero('../../assets/ba95dff73a127414.jpg','Silhouette of a person beneath a starry sky','Vision'),vision)
+          rewrite('about-faireeh/purpose/index.html',hero(purpose_img,'Stone arch bridge over a river gorge','Purpose'),purpose)
+          PY
+      - name: Commit restored pages
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add about-faireeh assets/purpose-header.jpg assets/purpose-header.webp assets/purpose-header.png 2>/dev/null || git add about-faireeh
+          git rm -q .github/workflows/fix-about.yml || true
+          git commit -m 'Restore original About FAIREEH photos and text' || echo 'No changes'
+          git push
