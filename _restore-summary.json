@@ -1,0 +1,315 @@
+{
+ "menu": [
+  "Home",
+  "About FAIREEH",
+  "Approach",
+  "Network",
+  "Publications",
+  "Events",
+  "News",
+  "Membership",
+  "Donate",
+  "Contact"
+ ],
+ "pages": [
+  {
+   "path": "/",
+   "file": "index.html",
+   "title": "FAIREEH",
+   "textlen": 101,
+   "images": 13,
+   "links": [
+    "https://sites.google.com/view/member-sign-up/faireeh-membership"
+   ]
+  },
+  {
+   "path": "/home",
+   "file": "home/index.html",
+   "title": "FAIREEH",
+   "textlen": 101,
+   "images": 13,
+   "links": [
+    "https://sites.google.com/view/member-sign-up/faireeh-membership"
+   ]
+  },
+  {
+   "path": "/about-faireeh",
+   "file": "about-faireeh/index.html",
+   "title": "FAIREEH - About FAIREEH",
+   "textlen": 1621,
+   "images": 2,
+   "links": [
+    "../about-faireeh/vision/",
+    "../about-faireeh/purpose/",
+    "../approach/",
+    "../network/",
+    "../publications/",
+    "../research/",
+    "../news/",
+    "../contact/",
+    "../about-faireeh/vision/",
+    "../about-faireeh/purpose/",
+    "../approach/",
+    "../approach/philosophy/",
+    "../approach/mission/",
+    "../approach/programs/"
+   ]
+  },
+  {
+   "path": "/about-faireeh/vision",
+   "file": "about-faireeh/vision/index.html",
+   "title": "FAIREEH - Vision",
+   "textlen": 2704,
+   "images": 2,
+   "links": [
+    "../../home/"
+   ]
+  },
+  {
+   "path": "/about-faireeh/purpose",
+   "file": "about-faireeh/purpose/index.html",
+   "title": "FAIREEH - Purpose",
+   "textlen": 1077,
+   "images": 1,
+   "links": [
+    "../../home/"
+   ]
+  },
+  {
+   "path": "/approach",
+   "file": "approach/index.html",
+   "title": "FAIREEH - Approach",
+   "textlen": 1072,
+   "images": 2,
+   "links": [
+    "../approach/philosophy/",
+    "../approach/mission/",
+    "../approach/programs/",
+    "../home/",
+    "../approach/philosophy/",
+    "../approach/mission/",
+    "../approach/programs/"
+   ]
+  },
+  {
+   "path": "/approach/philosophy",
+   "file": "approach/philosophy/index.html",
+   "title": "FAIREEH - Philosophy",
+   "textlen": 811,
+   "images": 1,
+   "links": [
+    "../../approach/"
+   ]
+  },
+  {
+   "path": "/approach/mission",
+   "file": "approach/mission/index.html",
+   "title": "FAIREEH - Mission",
+   "textlen": 2306,
+   "images": 4,
+   "links": [
+    "../../approach/"
+   ]
+  },
+  {
+   "path": "/approach/programs",
+   "file": "approach/programs/index.html",
+   "title": "FAIREEH - Programs",
+   "textlen": 1247,
+   "images": 2,
+   "links": [
+    "../../approach/"
+   ]
+  },
+  {
+   "path": "/network",
+   "file": "network/index.html",
+   "title": "FAIREEH - Network",
+   "textlen": 1111,
+   "images": 2,
+   "links": [
+    "../network/people/",
+    "../network/organization/",
+    "../home/"
+   ]
+  },
+  {
+   "path": "/network/people",
+   "file": "network/people/index.html",
+   "title": "FAIREEH - People",
+   "textlen": 1543,
+   "images": 1,
+   "links": [
+    "../../network/"
+   ]
+  },
+  {
+   "path": "/network/organization",
+   "file": "network/organization/index.html",
+   "title": "FAIREEH - Organization",
+   "textlen": 1692,
+   "images": 1,
+   "links": [
+    "../../network/",
+    "http://korea.faireeh.org",
+    "http://korea.faireeh.org",
+    "http://korea.faireeh.org",
+    "http://press.faireeh.org",
+    "http://fias.faireeh.org",
+    "http://fws.faireeh.org",
+    "http://fdw.faireeh.org",
+    "http://fys.faireeh.org",
+    "http://k12.faireeh.org",
+    "http://fhen.faireeh.org",
+    "http://www.kingpc.or.kr/",
+    "https://imlab3797.github.io/",
+    "http://kodwa.org",
+    "http://www.kingpc.or.kr/",
+    "https://www.iisrc.or.kr/"
+   ]
+  },
+  {
+   "path": "/publications",
+   "file": "publications/index.html",
+   "title": "FAIREEH - Publications",
+   "textlen": 1086,
+   "images": 1,
+   "links": [
+    "../publications/digital-library/",
+    "https://press.faireeh.org",
+    "../home/"
+   ]
+  },
+  {
+   "path": "/publications/digital-library",
+   "file": "publications/digital-library/index.html",
+   "title": "FAIREEH - Digital Library",
+   "textlen": 1570,
+   "images": 1,
+   "links": [
+    "../../publications/",
+    "https://www.faireeh.org/publications/digital-library/journal"
+   ]
+  },
+  {
+   "path": "/events",
+   "file": "events/index.html",
+   "title": "FAIREEH - Events",
+   "textlen": 566,
+   "images": 1,
+   "links": [
+    "https://www.faireeh.org/events/fys/1st-data-convergence-and-applications",
+    "https://www.faireeh.org/events/fys/global-study-abroad-pairing-day",
+    "https://www.faireeh.org/events/fys/global-academic-research-exchange-day"
+   ]
+  },
+  {
+   "path": "/news",
+   "file": "news/index.html",
+   "title": "FAIREEH - News",
+   "textlen": 1946,
+   "images": 4,
+   "links": [
+    "../home/"
+   ]
+  },
+  {
+   "path": "/membership",
+   "file": "membership/index.html",
+   "title": "FAIREEH - Membership",
+   "textlen": 919,
+   "images": 1,
+   "links": [
+    "https://sites.google.com/view/member-sign-up/faireeh-membership"
+   ]
+  },
+  {
+   "path": "/donate",
+   "file": "donate/index.html",
+   "title": "FAIREEH - Donate",
+   "textlen": 908,
+   "images": 1,
+   "links": [
+    "https://www.zeffy.com/en-US/donation-form/donate-to-support-the-equity-of-ai-education-and-healthcare",
+    "../donate/zeffy/",
+    "https://buy.stripe.com/5kQcN439VdzPdzIbFG8Ra00",
+    "mailto:finance@faireeh.org"
+   ]
+  },
+  {
+   "path": "/contact",
+   "file": "contact/index.html",
+   "title": "FAIREEH - Contact",
+   "textlen": 856,
+   "images": 1,
+   "links": [
+    "../home/",
+    "../donate/",
+    "https://sites.google.com/faireeh.org/registration/home",
+    "mailto:office@faireeh.org"
+   ]
+  },
+  {
+   "path": "/research",
+   "file": "research/index.html",
+   "title": "FAIREEH - Research",
+   "textlen": 1096,
+   "images": 1,
+   "links": [
+    "../research/projects/",
+    "https://www.faireeh.org/research/open-knowledge-ecosystem",
+    "../home/"
+   ]
+  },
+  {
+   "path": "/donate/zeffy",
+   "file": "donate/zeffy/index.html",
+   "title": "FAIREEH - Zeffy",
+   "textlen": 516,
+   "images": 3,
+   "links": []
+  },
+  {
+   "path": "/research/projects",
+   "file": "research/projects/index.html",
+   "title": "FAIREEH - Projects",
+   "textlen": 1073,
+   "images": 1,
+   "links": [
+    "../../research/"
+   ]
+  }
+ ],
+ "page_count": 22,
+ "unique_images": 43,
+ "image_placements": 59,
+ "removed_html": [
+  "publications/digital-library/journal/index.html",
+  "research/open-knowledge-ecosystem/index.html",
+  "events/fys/global-academic-research-exchange-day/index.html",
+  "events/fys/1st-data-convergence-and-applications/index.html",
+  "events/fys/global-study-abroad-pairing-day/index.html"
+ ],
+ "removed_assets_count": 56,
+ "image_failures": [],
+ "skipped": [],
+ "external_links": [
+  "http://fdw.faireeh.org",
+  "http://fhen.faireeh.org",
+  "http://fias.faireeh.org",
+  "http://fws.faireeh.org",
+  "http://fys.faireeh.org",
+  "http://k12.faireeh.org",
+  "http://kodwa.org",
+  "http://korea.faireeh.org",
+  "http://press.faireeh.org",
+  "http://www.kingpc.or.kr/",
+  "https://buy.stripe.com/5kQcN439VdzPdzIbFG8Ra00",
+  "https://imlab3797.github.io/",
+  "https://press.faireeh.org",
+  "https://sites.google.com/faireeh.org/registration/home",
+  "https://sites.google.com/view/member-sign-up/faireeh-membership",
+  "https://www.iisrc.or.kr/",
+  "https://www.zeffy.com/en-US/donation-form/donate-to-support-the-equity-of-ai-education-and-healthcare"
+ ]
+}
