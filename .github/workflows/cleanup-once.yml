@@ -1,0 +1,29 @@
+name: Cleanup site once
+on:
+  push:
+    paths:
+      - '.github/workflows/cleanup-once.yml'
+permissions:
+  contents: write
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+          for p in sorted(Path('.').rglob('*.html')):
+              if '.git' in p.parts: continue
+              s = p.read_text(errors='ignore')
+              n = re.sub(r'(assets/(?:style\.css|site\.js))\?v=[^"\']+', r'\1?v=20261228-clean', s)
+              if n != s: p.write_text(n)
+          os.remove('.github/workflows/cleanup-once.yml')
+          PY
+      - run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git diff --cached --quiet || git commit -m 'Bump asset version for clean navigation'
+          git push
