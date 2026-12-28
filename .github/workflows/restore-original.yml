@@ -18,7 +18,7 @@ jobs:
           from urllib.parse import urljoin, urlparse, parse_qs
           from bs4 import BeautifulSoup
           BASE='https://www.faireeh.org'
-          PATHS=['/','/home','/about-faireeh','/about-faireeh/vision','/about-faireeh/purpose','/approach','/approach/philosophy','/approach/mission','/approach/programs','/network','/network/people','/network/organization','/publications','/publications/digital-library','/events','/news','/membership','/donate','/contact','/research','/events/fys/fys-2025-1','/events/fys/fys-2025-2','/events/fys/fys-2025-3','/donate/zeffy','/research/projects','/research/open-knowledge']
+          PATHS=['/','/home','/about-faireeh','/about-faireeh/vision','/about-faireeh/purpose','/approach','/approach/philosophy','/approach/mission','/approach/programs','/network','/network/people','/network/organization','/publications','/publications/digital-library','/events','/news','/membership','/donate','/contact','/research','/donate/zeffy','/research/projects']
           MENU=[('Home','/',[]),('About FAIREEH','/about-faireeh',[('Vision','/about-faireeh/vision'),('Purpose','/about-faireeh/purpose')]),('Approach','/approach',[('Philosophy','/approach/philosophy'),('Mission','/approach/mission'),('Programs','/approach/programs')]),('Network','/network',[('People','/network/people'),('Organization','/network/organization')]),('Publications','/publications',[('Digital Library','/publications/digital-library'),('FAIREEH Press','https://press.faireeh.org')]),('Events','/events',[]),('News','/news',[]),('Membership','/membership',[]),('Donate','/donate',[]),('Contact','/contact',[])]
           def fetch(u):
               req=urllib.request.Request(u,headers={'User-Agent':'Mozilla/5.0'})
@@ -54,7 +54,7 @@ jobs:
                   if q: href=q; u=urlparse(href)
               if u.netloc in ('www.faireeh.org','faireeh.org'):
                   p=u.path.rstrip('/') or '/'
-                  if p=='/journal': p='/publications'
+                  p={'/journal':'/publications','/events/fys/fys-2025-1':'/events','/events/fys/fys-2025-2':'/events','/events/fys/fys-2025-3':'/events','/research/open-knowledge':'/research'}.get(p,p)
                   if p in PATHS: return rel(cur,p)+(('#'+u.fragment) if u.fragment else '')
                   return href
               if href.startswith('http'): externals.add(href)
@@ -128,9 +128,9 @@ jobs:
                       os.remove(fp); removed.append(fp)
           used={v for v in imgmap.values() if v}
           removed_assets=[]
-          for f in os.listdir('assets'):
-              if f not in used:
-                  os.remove('assets/'+f); removed_assets.append(f)
+          for fp in [os.path.join(r,f) for r,d,fs in os.walk('assets') for f in fs]:
+              if os.path.basename(fp) not in used:
+                  os.remove(fp); removed_assets.append(fp)
           for f in ['_inventory.json','.github/workflows/explore-original.yml','.github/workflows/restore-original.yml']:
               if os.path.exists(f): os.remove(f)
           json.dump({'menu':[m[0] for m in MENU],'pages':summary_pages,'page_count':len(summary_pages),'unique_images':len(used),'image_placements':placements,'removed_html':removed,'removed_assets_count':len(removed_assets),'image_failures':failures,'skipped':skipped,'external_links':sorted(externals)},open('_restore-summary.json','w'),ensure_ascii=False,indent=1)
