@@ -57,7 +57,7 @@ jobs:
            raise SystemExit
           sec=os.environ['SECTION']; name,order,ext=CFG[sec]; sublist=subs(sec); labels=navlabels(sec)
           about=soup('about-faireeh/index.html'); basecss=about.find('style').get_text() if about.find('style') else ''
-          extra="main img{max-width:100%;height:auto}iframe{max-width:100%;border:0}table{border-collapse:collapse;max-width:100%}td,th{padding:.4rem .6rem;text-align:left;vertical-align:top}.btn,a.btn,.button,a.button,.action-button,.register-button,.donate-button{display:inline-block;background:#0b2c4a;color:#fff!important;padding:13px 26px;border-radius:999px;text-decoration:none;font-weight:700;margin:10px 0;font-size:1.05em}input,textarea,select{max-width:100%;padding:.6rem;font:inherit}button{font:inherit;padding:.6rem 1.1rem}.lead-in strong{color:#0b2c4a}.works li{font-size:19px;line-height:1.75;color:#24465c}"
+          extra="main img{max-width:100%;height:auto}iframe{max-width:100%;border:0}table{border-collapse:collapse;max-width:100%}td,th{padding:.4rem .6rem;text-align:left;vertical-align:top}.btn,a.btn,.button,a.button,.action-button,.register-button,.donate-button{display:inline-block;background:#0b2c4a;color:#fff!important;padding:13px 26px;border-radius:999px;text-decoration:none;font-weight:700;margin:10px 0;font-size:1.05em}input,textarea,select{max-width:100%;padding:.6rem;font:inherit}button{font:inherit;padding:.6rem 1.1rem}.lead-in strong{color:#0b2c4a}.works li{font-size:19px;line-height:1.75;color:#24465c}.nav-top a+a::before{content:'| ';color:#159aa5;margin-right:18px}.lead-in strong{font-weight:800}.register-button{width:auto!important}"
           def detail_info(sub):
            s=soup(pathlib.Path(sec)/sub/'index.html'); main=s.find('main'); slug=sub.split('/')[-1]
            title=labels.get(slug) or (txt(s.find('h1')) if s.find('h1') else slug); summ=''
@@ -105,17 +105,22 @@ jobs:
            head_extra=''.join(str(x) for x in s.head.find_all(['script','link']) if x.get('src') or 'icon' in str(x.get('rel'))) if s.head else ''
            footer=txt(s.find('footer')); main=main0
            if main is None: main=BeautifulSoup('<main></main>','html.parser').main
-           for sel in ['.section-links','.local-nav','.subpages','nav','.hero','.hero-photo','style']:
+           for sel in ['.section-links','.local-nav','.subpages','.breadcrumb','nav','.hero','.hero-photo','style']:
             for e in main.select(sel): e.decompose()
            for a in list(main.find_all('a')):
             t=txt(a)
-            if t.startswith(('\u2190','Back to','Return to')) or t in ('Home',name):
+            if t.startswith(('\u2190','Back to','Return to')) or t in ('Home',name) or txt(a.parent).startswith(('Back to','Return to')):
              par=a.parent; a.decompose()
              if par and par.name=='p' and (not txt(par) or txt(par).startswith(('Back to','Return to'))): par.decompose()
            exec("[para.decompose() for para in list(main.find_all('p')) if txt(para) in ('Back to','Return to')]; [e.__delitem__('style') for e in main.find_all(True) if e.has_attr('style')]")
            for e in main.find_all('h1'): e.decompose()
            kids=[c for c in main.find_all(recursive=False) if getattr(c,'name',None)]
-           if len(kids)==1 and kids[0].name in ('div','section') and len(kids[0].find_all(recursive=False))>2: kids[0].unwrap()
+           exec("changed=True
+while changed:
+ changed=False
+ for c in list(main.find_all(recursive=False)):
+  if c.name in ('div','section') and len(c.find_all(recursive=False))>1 and not set(c.get('class',[]))&{'subpages','works'}:
+   c.unwrap(); changed=True")
            prefix='../'*depth; sec_prefix='../'*(depth-1) if depth>1 else './'
            items=[]
            for sub in sublist:
@@ -131,7 +136,7 @@ jobs:
              menu+=f'<a href="{html.escape(url)}"'+(' aria-current="page"' if iscur else '')+f'>{html.escape(t)}</a>'
             menu+='</div>'
            menu+='</div></nav>'
-           hero_title=name if landing else (labels.get(rel.split('/')[-1],h1) if rel else h1)
+           hero_title=name if landing else (labels.get(rel.split('/')[-1],h1) if rel else h1); exec("[e.decompose() for e in main.find_all('h2')[:1] if txt(e)==hero_title]")
            lead=''
            if not landing and h1 and h1!=hero_title and h1 not in txt(main): lead+=f'<h2>{html.escape(h1)}</h2>'
            for ht in hero_texts:
@@ -161,7 +166,7 @@ jobs:
              links=[a.get('href','') for a in c.select('a[href]')]
              if links and all(any(h.rstrip('/').endswith(sub) for sub in sublist) for h in links) and len(txt(c))<350: continue
              rest.append(str(c))
-            exec("rest_html=''.join(rest); intro_html=''.join(str(c) for c in intro if not(c.name=='h2' and txt(c)==name))\nif not any(c.name=='p' for c in intro):\n rs=BeautifulSoup(rest_html,'html.parser'); fp=rs.find('p')\n if fp and len(txt(fp))>40:\n  intro_html+='<p class=\"intro\">'+html.escape(txt(fp))+'</p>'; fp.decompose(); rest_html=str(rs)\nbody=lead+intro_html+list_html+('<section class=\"works\">'+rest_html+'</section>' if rest_html.strip() else '')")
+            exec("rest_html=''.join(rest); intro_html=''.join(str(c) for c in intro if not(c.name=='h2' and txt(c)==name))\nif not any(c.name=='p' for c in intro):\n rs=BeautifulSoup(rest_html,'html.parser'); fp=next((x for x in rs.find_all('p') if len(txt(x))>40 and 'DATE &' not in txt(x) and not x.find('a')),None)\n if fp and len(txt(fp))>40:\n  intro_html+='<p class=\"intro\">'+html.escape(txt(fp))+'</p>'; fp.decompose(); rest_html=str(rs)\nbody=lead+intro_html+list_html+('<section class=\"works\">'+rest_html+'</section>' if rest_html.strip() else '')")
            else:
             if not landing: group_headings(main)
             body='<section class="works">'+lead+''.join(str(c) for c in main.children)+'</section>'
