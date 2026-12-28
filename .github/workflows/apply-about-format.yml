@@ -60,7 +60,7 @@ jobs:
           extra="main img{max-width:100%;height:auto}iframe{max-width:100%;border:0}table{border-collapse:collapse;max-width:100%}td,th{padding:.4rem .6rem;text-align:left;vertical-align:top}.btn,a.btn,.button,a.button,.action-button,.register-button,.donate-button{display:inline-block;background:#0b2c4a;color:#fff!important;padding:13px 26px;border-radius:999px;text-decoration:none;font-weight:700;margin:10px 0;font-size:1.05em}input,textarea,select{max-width:100%;padding:.6rem;font:inherit}button{font:inherit;padding:.6rem 1.1rem}.lead-in strong{color:#0b2c4a}.works li{font-size:19px;line-height:1.75;color:#24465c}.nav-top a+a::before{content:'| ';color:#159aa5;margin-right:18px}.lead-in strong{font-weight:800}.register-button{width:auto!important}"
           def detail_info(sub):
            s=soup(pathlib.Path(sec)/sub/'index.html'); main=s.find('main'); slug=sub.split('/')[-1]
-           title=labels.get(slug) or (txt(s.find('h1')) if s.find('h1') else slug); summ=''
+           title=labels.get(slug) or (txt(s.find('h1')) if s.find('h1') else slug); summ={'1st-data-convergence-and-applications':'DATE & VENUE: 17 July 2026 · Seoul, Republic of Korea','2026-fys':'DATE & VENUE: 14–15 October 2026 · Seoul, Republic of Korea','global-study-abroad-pairing-day':'DATE & VENUE: 24 November 2026 · Seoul, Republic of Korea'}.get(slug,'') if sec=='events' else ''
            if main:
             for para in main.find_all('p'):
              if para.find_parent(class_=['hero-photo','section-links']): continue
