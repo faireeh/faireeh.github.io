@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       mode: {description: inventory or apply, required: true, default: inventory}
-      section: {description: section folder, required: false, default: approach}
+      section: {description: section folder or comma list, required: false, default: approach}
 permissions: {contents: write}
 jobs:
   run:
@@ -11,14 +11,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pip install -q beautifulsoup4
-      - name: Transform
+      - name: Transform and commit per section
         env: {MODE: "${{ inputs.mode }}", SECTION: "${{ inputs.section }}"}
         run: |
-          python3 - <<'PY'
+          git config user.name faireeh; git config user.email office@faireeh.org
+          for s in $(echo "$SECTION" | tr ',' ' '); do
+            echo "=== SECTION $s MODE $MODE"
+            SECTION=$s python3 - <<'PY'
           import os,html,pathlib,urllib.request
           from bs4 import BeautifulSoup
-          CFG={'approach':('Approach',['philosophy','mission','programs'],[]),'network':('Network',['people','organization'],[]),'publications':('Publications',['digital-library'],[('FAIREEH Press','https://press.faireeh.org/','Visit FAIREEH Press')]),'events':('Events',None,[]),'news':('News',[],[]),'membership':('Membership',[],[]),'donate':('Donate',[],[('Zeffy',None,'Donate via Zeffy')]),'contact':('Contact',[],[]),'research':('Research',['projects','open-knowledge-ecosystem'],[]),'training':('Training',['global-study-tours'],[])}
-          BTN={'philosophy':'Read the Philosophy','mission':'Read the Mission','programs':'Explore the Programs','people':'Meet the People','organization':'View the Organization','digital-library':'Enter the Digital Library','projects':'Explore the Projects','open-knowledge-ecosystem':'Explore the Ecosystem','global-study-tours':'Explore the Study Tours'}
+          CFG={'approach':('Approach',['philosophy','mission','programs'],[]),'network':('Network',['people','organization'],[]),'publications':('Publications',['digital-library'],[('FAIREEH Press','https://press.faireeh.org/','Visit FAIREEH Press')]),'events':('Events',None,[]),'news':('News',[],[]),'membership':('Membership',[],[]),'donate':('Donate',['zeffy'],[]),'contact':('Contact',[],[]),'research':('Research',['projects','open-knowledge-ecosystem'],[]),'training':('Training',['global-study-tours'],[])}
+          BTN={'philosophy':'Read the Philosophy','mission':'Read the Mission','programs':'Explore the Programs','people':'Meet the People','organization':'View the Organization','digital-library':'Enter the Digital Library','projects':'Explore the Projects','open-knowledge-ecosystem':'Explore the Ecosystem','global-study-tours':'Explore the Study Tours','zeffy':'Donate via Zeffy'}
           def soup(p): return BeautifulSoup(pathlib.Path(p).read_text(errors='ignore'),'html.parser')
           def txt(e): return ' '.join(e.get_text(' ',strip=True).split()) if e else ''
           def pages(sec): return sorted(pathlib.Path(sec).rglob('index.html'))
@@ -27,7 +30,6 @@ jobs:
            for idx in pathlib.Path(sec).rglob('index.html'):
             rel=idx.parent.relative_to(sec)
             if str(rel)=='.': continue
-            # skip if an ancestor below sec also has index (nested detail, e.g. digital-library/journal)
             anc=[pathlib.Path(sec).joinpath(*rel.parts[:i]) for i in range(1,len(rel.parts))]
             if any((a/'index.html').exists() for a in anc): continue
             found.append(str(rel))
@@ -51,23 +53,11 @@ jobs:
            if not src or src.startswith(('http','//','data:')): return 'external'
            return str((pathlib.Path(page).parent/src.split('?')[0]).exists())
           if os.environ['MODE']=='inventory':
-           for sec in ['membership','donate','contact','research','training','events']:
-            print('\n===',sec,'exists',pathlib.Path(sec).exists(),'subs',subs(sec) if pathlib.Path(sec).exists() else [],'labels',navlabels(sec) if pathlib.Path(sec).exists() else {})
-            if not pathlib.Path(sec).exists(): continue
-            for p in pages(sec):
-             s=soup(p); main=s.find('main'); hi=hero(s)
-             print('\n--',p,'|',txt(s.title),'| h1',[txt(x) for x in s.find_all('h1')])
-             print(' hero',hi.get('src') if hi else None,exists_local(p,hi.get('src')) if hi else '','heroP',[txt(x) for x in s.select('.hero p, .hero-photo p')])
-             if main:
-              print(' headings',[(x.name,txt(x)[:70]) for x in main.find_all(['h2','h3'])])
-              print(' children',[(c.name,c.get('class'),txt(c)[:100]) for c in main.find_all(recursive=False) if getattr(c,'name',None)])
-              print(' links',[(txt(a)[:45],a.get('href'),a.get('class')) for a in main.select('a[href]')][:20])
-              print(' form',len(main.find_all('form')),'iframe',[i.get('src') for i in main.find_all('iframe')],'scripts',[x.get('src') for x in s.find_all('script') if x.get('src')])
-              print(' imgs',[(i.get('src'),exists_local(p,i.get('src'))) for i in main.find_all('img')])
+           sec=os.environ['SECTION']; print(sec,pathlib.Path(sec).exists(),subs(sec) if pathlib.Path(sec).exists() else [],navlabels(sec) if pathlib.Path(sec).exists() else {})
            raise SystemExit
           sec=os.environ['SECTION']; name,order,ext=CFG[sec]; sublist=subs(sec); labels=navlabels(sec)
           about=soup('about-faireeh/index.html'); basecss=about.find('style').get_text() if about.find('style') else ''
-          extra="main img{max-width:100%;height:auto}iframe{max-width:100%;border:0}table{border-collapse:collapse;max-width:100%}td,th{padding:.4rem .6rem;text-align:left;vertical-align:top}.btn,a.btn,.button,a.button,.action-button{display:inline-block;background:#0b2c4a;color:#fff!important;padding:11px 22px;border-radius:999px;text-decoration:none;font-weight:700;margin:8px 0}input,textarea,select{max-width:100%;padding:.6rem;font:inherit}button{font:inherit;padding:.6rem 1.1rem}.lead-in strong{color:#0b2c4a}.works li{font-size:19px;line-height:1.75;color:#24465c}"
+          extra="main img{max-width:100%;height:auto}iframe{max-width:100%;border:0}table{border-collapse:collapse;max-width:100%}td,th{padding:.4rem .6rem;text-align:left;vertical-align:top}.btn,a.btn,.button,a.button,.action-button,.register-button,.donate-button{display:inline-block;background:#0b2c4a;color:#fff!important;padding:13px 26px;border-radius:999px;text-decoration:none;font-weight:700;margin:10px 0;font-size:1.05em}input,textarea,select{max-width:100%;padding:.6rem;font:inherit}button{font:inherit;padding:.6rem 1.1rem}.lead-in strong{color:#0b2c4a}.works li{font-size:19px;line-height:1.75;color:#24465c}"
           def detail_info(sub):
            s=soup(pathlib.Path(sec)/sub/'index.html'); main=s.find('main'); slug=sub.split('/')[-1]
            title=labels.get(slug) or (txt(s.find('h1')) if s.find('h1') else slug); summ=''
@@ -101,11 +91,18 @@ jobs:
             if cand:
              hero_src=os.path.relpath(cand[0],p.parent); print('RESTORED hero from repo asset',p,hero_src)
             else:
-             print('MISSING hero asset',p,hero_src)
+             target=(p.parent/hero_src).resolve(); relpath=str(target).split('/assets/')[-1]
+             for base in ['https://www.faireeh.org/assets/','https://faireeh.org/assets/']:
+              try:
+               data=urllib.request.urlopen(base+relpath,timeout=20).read()
+               if len(data)>1000:
+                target.parent.mkdir(parents=True,exist_ok=True); target.write_bytes(data); print('RESTORED hero from faireeh.org',p,base+relpath); break
+              except Exception as e: print('restore try failed',base+relpath,e)
+             else: print('MISSING hero asset',p,hero_src)
            hero_texts=[txt(x) for x in s.select('.hero p') if txt(x)]
            h1=txt(s.find('h1')) or name; title_tag=txt(s.title) or f'FAIREEH - {h1}'
            meta=s.find('meta',attrs={'name':'description'}); meta_desc=meta.get('content','') if meta else ''
-           head_extra=''.join(str(x) for x in s.head.find_all(['script','link']) if s.head and (x.get('src') or x.get('rel')==['icon'] or 'icon' in str(x.get('rel')))) if s.head else ''
+           head_extra=''.join(str(x) for x in s.head.find_all(['script','link']) if x.get('src') or 'icon' in str(x.get('rel'))) if s.head else ''
            footer=txt(s.find('footer')); main=main0
            if main is None: main=BeautifulSoup('<main></main>','html.parser').main
            for sel in ['.section-links','.local-nav','nav','.hero','.hero-photo','style']:
@@ -121,17 +118,11 @@ jobs:
            kids=[c for c in main.find_all(recursive=False) if getattr(c,'name',None)]
            if len(kids)==1 and kids[0].name in ('div','section') and len(kids[0].find_all(recursive=False))>2: kids[0].unwrap()
            prefix='../'*depth; sec_prefix='../'*(depth-1) if depth>1 else './'
-           ext_items=[]
-           for label,url,btn in ext:
-            if url is None:
-             for a in soup(f'{sec}/index.html').select('a[href]'):
-              if label.lower() in a['href'].lower(): url=a['href']; break
-            ext_items.append((label,url,btn))
            items=[]
            for sub in sublist:
             t,summ=detail_info(sub); items.append((t,sec_prefix+sub+'/',BTN.get(sub.split('/')[-1],'View the Event' if sec=='events' else 'Read More'),summ,sub))
-           for label,url,btn in ext_items:
-            if url: items.append((label,url,btn,'',None))
+           for label,url,btn in ext:
+            items.append((label,url,btn,'',None))
            cur=' aria-current="page"' if landing else ''
            menu=f'<nav class="local-nav" aria-label="{html.escape(name)} navigation"><div class="nav-wrap"><div class="nav-top"><a href="{prefix}">Home</a><a href="{sec_prefix}"{cur}>{html.escape(name)}</a></div>'
            if items:
@@ -150,7 +141,7 @@ jobs:
             children=[c for c in main.find_all(recursive=False) if getattr(c,'name',None)]; intro=[]; rest_start=len(children)
             for i,c in enumerate(children):
              cls=' '.join(c.get('class',[])); links=[a.get('href','') for a in c.select('a[href]')]
-             hit=any(any(h.rstrip('/').endswith(sub) for sub in sublist) for h in links) or any(u and u in links for _,u,_ in ext_items)
+             hit=any(any(h.rstrip('/').endswith(sub) for sub in sublist) for h in links) or any(u in links for _,u,_ in ext)
              if c.name=='hr' or 'home-sections' in cls or 'card' in cls or hit: rest_start=i; break
              intro.append(c)
              if len(intro)>=4: rest_start=i+1; break
@@ -185,8 +176,8 @@ jobs:
            p.write_text(out)
           print('DONE',sec,sublist,labels)
           PY
-      - name: Commit section
-        if: inputs.mode == 'apply'
-        run: |
-          git config user.name faireeh; git config user.email office@faireeh.org; git add ${{ inputs.section }}
-          if git diff --cached --quiet; then echo No changes; else git commit -m "Apply About FAIREEH format to ${{ inputs.section }} section" && git push; fi
+            if [ "$MODE" = "apply" ]; then
+              git add "$s" assets
+              if git diff --cached --quiet; then echo "No changes $s"; else git commit -m "Apply About FAIREEH format to $s section" && git push; fi
+            fi
+          done
