@@ -37,7 +37,7 @@ jobs:
                           url = href if (href.startswith('http') or href.startswith('/')) else '/' + sec + '/' + href.lstrip('./')
                           if text and (url, text) not in subs:
                               subs.append((url, text))
-                  sections[sec] = (label, subs)
+                  sections[sec] = (label, subs or ([('/research/projects/','Projects'),('/research/open-knowledge-ecosystem/','Open Knowledge Ecosystem')] if sec=='research' else []))
           print('SECTIONS', sections)
           css = ('.hero-photo{position:relative;margin:0 0 28px;border-radius:14px;overflow:hidden;background:#0b2335;box-shadow:0 10px 28px rgba(11,35,53,.16)}'
                  '.hero-photo img{display:block;width:100%;height:auto;max-height:560px;object-fit:cover;margin:0;border-radius:0}'
