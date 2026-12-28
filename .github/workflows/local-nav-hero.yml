@@ -30,7 +30,7 @@ jobs:
                   sec = p.parts[0]
                   label = page_title(s) or sec.replace('-',' ').title()
                   subs = []
-                  m = re.search(r'<section class="section-links"[^>]*>(.*?)</section>', s, re.S)
+                  m = re.search(r'<section[^>]*section-links[^>]*>(.*?)</section>', s, re.S)
                   if m:
                       for href, text in re.findall(r'<a[^>]+href="([^"]+)"[^>]*>(.*?)</a>', m.group(1), re.S):
                           text = html.unescape(re.sub(r'<[^>]+>','',text)).strip()
