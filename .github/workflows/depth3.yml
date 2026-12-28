@@ -18,21 +18,15 @@ jobs:
           MODE: ${{ inputs.mode }}
         run: |
           python3 - <<'PY'
-          import os,re,pathlib,html,urllib.parse
+          import re,pathlib,html,urllib.parse
           root=pathlib.Path('.')
-          def clean(s): return html.unescape(re.sub(r'<[^>]+>',' ',s)).strip() if s else ''
-          def title_of(t):
-           m=re.search(r'<title[^>]*>(.*?)</title>',t,re.S|re.I); return clean(m.group(1)) if m else ''
+          def clean(s): return ' '.join(html.unescape(re.sub(r'<[^>]+>',' ',s or '')).split())
           files=sorted([p for p in root.rglob('*.html') if '.git' not in p.parts])
-          print('TOTAL_HTML',len(files))
+          print('TOTAL',len(files))
           for p in files:
            t=p.read_text(errors='ignore')
-           depth=len(p.parts)-1
-           hero=re.search(r'class="hero".*?<img[^>]+src="([^"]+)"',t,re.S|re.I)
-           nav=re.search(r'class="local-nav"(.*?)</nav>',t,re.S|re.I)
-           rows=nav.group(1).count('nav-row') if nav else 0
-           h1=[clean(x) for x in re.findall(r'<h1[^>]*>(.*?)</h1>',t,re.S|re.I)]
-           h2=len(re.findall(r'<h2[ >]',t,re.I))
+           title=clean((re.search(r'<title[^>]*>(.*?)</title>',t,re.S|re.I) or [None,''])[1])
+           hero=re.search(r'hero-photo.*?<img[^>]+src="([^"]+)"',t,re.S|re.I)
            imgs=re.findall(r'<img[^>]+src="([^"]+)"',t,re.I)
            broken=[]
            for src in imgs:
@@ -40,5 +34,6 @@ jobs:
             q=urllib.parse.unquote(src.split('?')[0].split('#')[0])
             target=(root/q.lstrip('/')) if q.startswith('/') else (p.parent/q)
             if not target.exists(): broken.append(src)
-           print(f"PAGE depth={depth} path={p} title={title_of(t)!r} hero={hero.group(1) if hero else '-'} navrows={rows} h1={h1[:2]} h2={h2} imgs={len(imgs)} broken={broken} landing={'landing-list' in t}")
+           kids=sorted([c.name for c in p.parent.iterdir() if c.is_dir() and (c/'index.html').exists()]) if p.name=='index.html' else []
+           print(f"INV d{len(p.parts)-1} {p} | {title} | hero={hero.group(1) if hero else '-'} nav={'local-nav' in t} subsub={'nav-subsub' in t} land={'landing-list' in t} h2={len(re.findall(r'<h2[ >]',t,re.I))} imgs={len(imgs)} broken={broken} kids={kids}")
           PY
