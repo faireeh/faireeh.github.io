@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FAIREEH - Sign-In / Log-In</title>
+<meta name="description" content="Sign in or log in as an existing FAIREEH member, or register for FAIREEH membership.">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#222;background:#fff;font-size:17px;line-height:1.65}
+.hero-photo{height:180px;background:#073b5c url('../../assets/bf5e0a02-8b2a-4c3f-b4b7-b0d9a38aaebc.png') center/cover no-repeat;display:flex;align-items:center;justify-content:center;text-align:center}
+.hero-photo h1{color:#fff;font-size:42px;margin:0;text-shadow:0 2px 10px rgba(0,0,0,.45);padding:0 20px}
+nav{border-bottom:1px solid #d9e2ec;background:#fff;position:sticky;top:0;z-index:10}
+.nav-inner{max-width:1100px;margin:auto;padding:12px 20px;display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}
+.nav-inner a{color:#073b5c;text-decoration:none;font-weight:700;font-size:16px}
+.nav-inner a:hover{color:#087f8c}
+.nav-sub{flex-basis:100%;padding-left:22px;border-left:3px solid #087f8c}
+.nav-sub a{font-weight:600}
+.nav-sub a[aria-current="page"]{color:#087f8c}
+main{max-width:900px;margin:0 auto;padding:42px 22px 64px}
+h2{color:#073b5c;font-size:28px;margin:34px 0 12px}
+h2:first-child{margin-top:0}
+p{margin:0 0 18px}
+.panel{border:1px solid #d9e2ec;border-top:4px solid #087f8c;border-radius:10px;padding:26px;margin:24px 0;background:#f8fbfc}
+.btn{display:inline-block;background:#073b5c;color:#fff!important;padding:13px 24px;border-radius:7px;text-decoration:none;font-weight:700;margin:8px 10px 4px 0}
+.btn:hover{background:#087f8c}
+.btn.secondary{background:#fff;color:#073b5c!important;border:2px solid #073b5c;padding:11px 22px}
+.btn.secondary:hover{border-color:#087f8c;color:#087f8c!important;background:#fff}
+.note{color:#555;font-size:15px}
+footer{border-top:1px solid #d9e2ec;color:#555;text-align:center;padding:24px 20px;font-size:15px}
+@media(max-width:640px){.hero-photo{height:150px}.hero-photo h1{font-size:34px}main{padding-top:32px}}
+</style>
+</head>
+<body>
+<header class="hero-photo"><h1>Sign-In / Log-In</h1></header>
+<nav aria-label="Main navigation">
+  <div class="nav-inner">
+    <a href="../../">Home</a>
+    <a href="../">Membership</a>
+    <div class="nav-sub"><span aria-hidden="true">└ </span><a href="./" aria-current="page">Sign-In</a></div>
+  </div>
+</nav>
+<main>
+  <h2>Existing Members</h2>
+  <p>Welcome back. If you are already a FAIREEH member, please continue to the member registration and sign-in system to access your membership.</p>
+  <div class="panel">
+    <p><strong>Sign in to your FAIREEH membership.</strong></p>
+    <p>Use the button below to go to the existing member sign-in / log-in system.</p>
+    <a class="btn" href="https://sites.google.com/view/member-sign-up/faireeh-membership" target="_blank" rel="noopener">Go to Member Sign-In / Log-In</a>
+  </div>
+  <h2>Not Yet a Member?</h2>
+  <p>If you have not joined FAIREEH yet, you can register for membership through the Membership Registration page. You can also return to the <a href="../">Membership</a> page to learn more about membership categories and benefits before registering.</p>
+  <a class="btn secondary" href="https://sites.google.com/view/member-sign-up/faireeh-membership" target="_blank" rel="noopener">Membership Registration</a>
+  <p class="note">The sign-in and registration system opens in a new tab.</p>
+</main>
+<footer>FAIREEH Membership</footer>
+</body>
+</html>
